@@ -32,3 +32,6 @@ data/raw/
 *.log
 .DS_Store
 Thumbs.db
+
+# Generated dataset inspection report
+dataset_inspection.txt
