@@ -1354,6 +1354,7 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "pandas" },
     { name = "pydantic-settings" },
     { name = "python-dotenv" },
     { name = "streamlit" },
@@ -1371,6 +1372,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.168.4" },
     { name = "httpx", specifier = ">=0.29.0" },
+    { name = "pandas", specifier = ">=3.1.2" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "streamlit", specifier = ">=1.69.0" },
