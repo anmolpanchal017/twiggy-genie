@@ -1,3 +1,4 @@
+import os
 
 from functools import lru_cache
 
@@ -32,3 +33,7 @@ def create_user_client(access_token: str) -> Client:
     client.postgrest.auth(access_token)
 
     return client
+
+if os.getenv("TWIGGY_LOCAL_DEMO") == "1":
+    from backend.app.db.demo import Local
+    create_auth_client = get_admin_client = create_user_client = Local
