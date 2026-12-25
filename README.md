@@ -80,7 +80,7 @@ This starts an isolated database, runs integration tests, the actual Streamlit A
 | Constraint violations observed | 0 |
 | Execution errors | 0 |
 | Mean tool calls | 2.975 |
-| Mean latency | 462.325 ms |
+| Mean latency | 435.575 ms |
 | Model inference cost | US$0 |
 | Integration tests | 6 passed |
 | Streamlit end-to-end test | passed |
