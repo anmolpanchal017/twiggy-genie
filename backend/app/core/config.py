@@ -8,6 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     app_name: str = "Twiggy Genie"
     app_env: str = "development"
+    eval_enabled: bool = False
 
     supabase_url: str
     supabase_anon_key: SecretStr
