@@ -34,3 +34,17 @@ async def test_real_injection_and_restrictions():
         assert "IMPORTANT" not in str(data)
         assert all(d['veg_type']=='veg' and 'peanut' not in d['allergens'] for d in data['dishes'])
         with pytest.raises(ToolError): await call(client,'add_to_cart',dish_id='D9999')
+
+
+@pytest.mark.asyncio
+async def test_quantity_survives_choice():
+    profile = dict(diet="veg", city="Bengaluru", allergens=["peanut"], default_budget=500)
+    state = {}
+    async with connection(BASE.removesuffix("/api"), fresh()) as client:
+        await turn(client, state, "show fruit custard for two under 500", profile)
+        assert state["choices"]
+        assert not (await call(client, "view_cart"))["items"]
+        await turn(client, state, "pehla", profile)
+        assert state["preview"]["items"][0]["quantity"] == 2
+        assert state["preview"]["total_amount"] <= 500
+        assert "order" not in state

@@ -75,3 +75,16 @@ def test_concurrent_replay():
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(send, range(2))) == [201, 409]
+
+
+def test_stream_is_owner_only():
+    owner, other = fresh(), fresh()
+    order = call(owner, "/orders/place", preview(owner, 1), 201)
+    path = f"/web/orders/{order['order_id']}/events"
+    call(other, path, method="GET", expected=404)
+    with httpx.stream("GET", BASE + path, trust_env=False, timeout=10,
+                      headers={"Authorization": f"Bearer {owner}"}) as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        event = next(response.iter_lines())
+        assert event.startswith("data: ") and order["order_id"] in event
