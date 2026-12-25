@@ -1,8 +1,13 @@
 services:
   api:
     build: .
-    env_file: .env
+    # Keep provider credentials on the web service only.
     environment:
+      SUPABASE_URL: ${SUPABASE_URL:?Set SUPABASE_URL}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?Set SUPABASE_ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Set SUPABASE_SERVICE_ROLE_KEY}
+      EVAL_ENABLED: "${EVAL_ENABLED:-false}"
+      EVAL_RATE_PER_MINUTE: "${EVAL_RATE_PER_MINUTE:-60}"
       MCP_PUBLIC_HOST: "api:8000,localhost:8000,127.0.0.1:8000"
     ports:
       - "127.0.0.1:8000:8000"
