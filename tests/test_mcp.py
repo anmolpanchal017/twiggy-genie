@@ -31,3 +31,14 @@ async def test_mcp():
         assert (await call(s,'track_order',order_id=oid))['can_cancel'] is False
     async with connection(url,fresh()) as s:
         with pytest.raises(ToolError): await call(s,'track_order',order_id=oid)
+
+@pytest.mark.asyncio
+async def test_inspector_paneer_filters():
+    async with connection(url,fresh()) as s:
+        filters=dict(max_price=300,max_eta=45,min_spice=2,veg_only=True,limit=5)
+        clean=await call(s,"search_restaurants",query="paneer",**filters)
+        assert any(d["id"]=="D1815" for r in clean["restaurants"] for d in r["matches"])
+        padded=await call(s,"search_restaurants",query="\tpaneer",**filters)
+        assert padded==clean
+        menu=await call(s,"get_menu",restaurant_id="R073",query="  kadai\t paneer ")
+        assert any(d["id"]=="D1815" for d in menu["dishes"])

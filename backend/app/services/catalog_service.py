@@ -44,6 +44,11 @@ def get_distance(profile, restaurant):
     )
 
 
+def normalize_search(value: str | None) -> str | None:
+    """Handle tabs and repeated spaces pasted into REST and MCP fields."""
+    return " ".join(value.split()) or None if value else None
+
+
 def filter_dishes(
     dishes,
     profile,
@@ -55,6 +60,7 @@ def filter_dishes(
     max_spice=None, veg_only=False, exclude=None,
 ):
 
+    query = normalize_search(query)
     results = []
 
     for dish in dishes:
@@ -169,6 +175,8 @@ def search_restaurants(
             dish["restaurant_id"], []
         ).append(dish)
 
+    query = normalize_search(query)
+    cuisine = normalize_search(cuisine)
     results = []
 
     for restaurant in restaurants:
