@@ -29,6 +29,16 @@ import {
   CircleAlert,
   LogOut,
 } from "lucide-react";
+import {
+  Enter,
+  Menu,
+  Progress,
+  Choice,
+  Review,
+  AccountTop,
+  photos,
+  dishPhoto,
+} from "./experience";
 import { record } from "./voice";
 const centers = {
   Bengaluru: [12.9716, 77.5946],
@@ -58,15 +68,6 @@ const pics = {
   Healthy: 6,
   Seafood: 8,
 };
-function photo(r) {
-  return (
-    "/food" +
-    (r.cuisine === "North Indian" && parseInt(r.id.slice(1)) % 4 === 1
-      ? 7
-      : pics[r.cuisine]) +
-    ".webp"
-  );
-}
 const diets = {
   veg: "Vegetarian",
   jain: "Jain",
@@ -154,6 +155,18 @@ export default function Page() {
     [recording, V] = useState(false),
     [ready, Y] = useState(false),
     [retry, J] = useState(0);
+  const [toast, notify] = useState("");
+  const [hiddenOrder, hide] = useState(null);
+  const scrollY = useRef(0);
+  function back() {
+    D(null);
+    requestAnimationFrame(() => window.scrollTo(0, scrollY.current));
+  }
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => notify(""), 2400);
+    return () => clearTimeout(t);
+  }, [toast]);
   const thread = useRef(null),
     stop = useRef(null),
     bottom = useRef(null),
@@ -261,18 +274,61 @@ export default function Page() {
       clearInterval(timer);
     };
   }, [user]);
+  const liveId =
+    tracking && !["DELIVERED", "CANCELLED"].includes(tracking.status)
+      ? tracking.order_id
+      : null;
   useEffect(() => {
-    if (!tracking || ["CANCELLED", "DELIVERED"].includes(tracking.status))
-      return;
-    const timer = setInterval(
-      () =>
-        api("orders/" + tracking.order_id + "/track")
-          .then(A)
-          .catch((e) => E(e.message)),
-      5000,
-    );
-    return () => clearInterval(timer);
-  }, [tracking]);
+    if (!liveId) return;
+    let active = true,
+      timer;
+    const push = (data) => {
+      if (active)
+        A((prev) =>
+          prev?.order_id === liveId &&
+          !["DELIVERED", "CANCELLED"].includes(prev.status)
+            ? data
+            : prev,
+        );
+    };
+    const stream = new EventSource("/api/web/orders/" + liveId + "/events");
+    stream.onmessage = (e) => push(JSON.parse(e.data));
+    stream.onerror = () => {
+      stream.close();
+      if (!active || timer) return;
+      timer = setInterval(
+        () =>
+          api("orders/" + liveId + "/track")
+            .then(push)
+            .catch(() => {}),
+        5000,
+      );
+    };
+    return () => {
+      active = false;
+      stream.close();
+      clearInterval(timer);
+    };
+  }, [liveId]);
+  useEffect(() => {
+    if (!user) return;
+    let current = true;
+    api("orders")
+      .then(async (rows) => {
+        const recent = rows.find(
+          (o) => !["DELIVERED", "CANCELLED"].includes(o.status),
+        );
+        if (recent) {
+          const data = await api("orders/" + recent.order_id + "/track");
+          if (current && !["DELIVERED", "CANCELLED"].includes(data.status))
+            A((prev) => prev || data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [user?.id]);
   function profile() {
     P({ ...guest, ...user, city: cityName });
     show("Preferences");
@@ -289,6 +345,8 @@ export default function Page() {
     action();
   }
   function navigate(t) {
+    D(null);
+    window.scrollTo(0, 0);
     if (t === "Orders")
       return requireUser(() =>
         run(async () => {
@@ -327,6 +385,7 @@ export default function Page() {
       }
       const u = await api("profile");
       U(u);
+      D(null);
       reset();
       M("");
       if (!u.address || !u.city) {
@@ -343,6 +402,7 @@ export default function Page() {
   async function save(e) {
     e.preventDefault();
     run(async () => {
+      D(null);
       if (!user) {
         C(prefs.city);
         show("");
@@ -365,6 +425,7 @@ export default function Page() {
         }),
       );
       reset();
+      notify("Preferences saved");
       show("");
     });
   }
@@ -387,8 +448,9 @@ export default function Page() {
           (!filters.max_eta || d.eta_minutes <= filters.max_eta) &&
           (!filters.min_spice || d.spice_level >= filters.min_spice),
       );
-      D(data);
-      M("Menu");
+      scrollY.current = window.scrollY;
+      D({ ...data, info: r, cover: images[r.id] });
+      window.scrollTo(0, 0);
     });
   }
   function change(id, qty, add = false) {
@@ -406,7 +468,14 @@ export default function Page() {
         );
         K(c);
         reset();
-        M("Cart");
+        notify(
+          add
+            ? "Dish added to cart"
+            : qty
+              ? "Quantity updated"
+              : "Dish removed",
+        );
+        if (!menu || window.innerWidth <= 980) M("Cart");
       }),
     );
   }
@@ -539,6 +608,7 @@ export default function Page() {
   const list = [...featured, ...rest].filter(
     (r) => tab !== "Saved" || saved.includes(r.id),
   );
+  const images = photos(list);
   const bag = (
     <div className="bag">
       <div className="row">
@@ -564,7 +634,10 @@ export default function Page() {
           <h3>{cart.restaurant_name}</h3>
           {cart.items.map((i) => (
             <div className="item" key={i.dish_id}>
-              <b>{i.name}</b>
+              <b className="mini">
+                <img src={dishPhoto(i.name)} alt="" />
+                {i.name}
+              </b>
               <div className="row">
                 <span>₹{i.subtotal}</span>
                 <div className="step">
@@ -582,6 +655,7 @@ export default function Page() {
           <h3 className="row">
             Total <span>₹{cart.total_amount}</span>
           </h3>
+          <progress value={cart.total_amount} max={cart.budget} />
           <p>₹{cart.remaining_budget} left in your budget</p>
           <button
             className="primary"
@@ -595,30 +669,25 @@ export default function Page() {
     </div>
   );
   const status = tracking && (
-    <section className="status">
-      <b>{tracking.restaurant_name}</b>
-      <p>
-        {tracking.status.replaceAll("_", " ")} · ₹{tracking.total_amount}
-      </p>
-      <small>{tracking.history.at(-1)?.message}</small>
-      {tracking.can_cancel && (
-        <button
-          className="link"
-          onClick={() =>
-            run(async () =>
-              A(
-                await api("orders/" + tracking.order_id + "/cancel", "POST", {
-                  reason: "Cancelled by user",
-                }),
-              ),
-            )
-          }
-        >
-          Cancel order
-        </button>
-      )}
-    </section>
+    <Progress
+      key={tracking.order_id}
+      data={tracking}
+      busy={busy}
+      dismiss={panel === "Track order" ? null : () => hide(tracking.order_id)}
+      cancel={() =>
+        run(async () => {
+          const data = await api(
+            "orders/" + tracking.order_id + "/cancel",
+            "POST",
+            { reason: "Cancelled by user" },
+          );
+          A(data);
+          notify("Order cancelled");
+        })
+      }
+    />
   );
+  const activeStatus = tracking?.order_id !== hiddenOrder ? status : null;
   const notice = error && (
     <div role="alert">
       <CircleAlert />
@@ -715,6 +784,11 @@ export default function Page() {
   );
   return (
     <>
+      {toast && !panel && (
+        <div className="busy" role="status">
+          {toast}
+        </div>
+      )}
       <header>
         <div className="wrap top">
           <button onClick={() => navigate("Discover")}>
@@ -769,176 +843,216 @@ export default function Page() {
         )}
         <div className="grid">
           <div className="left">
-            {tab === "Discover" && (
+            {menu ? (
+              <Menu
+                menu={menu}
+                close={back}
+                change={change}
+                user={user}
+                busy={busy}
+                cart={cart}
+              />
+            ) : (
               <>
-                <section className="hero">
-                  <div className="orbit" />
-                  <img
-                    className="heroFood"
-                    src="/food0.webp"
-                    alt="Paneer biryani with saffron and mint"
-                  />
-                  <span className="spark">✦</span>
-                  <span className="spark small">✧</span>
-                  <div className="inside">
-                    <div className="eyebrow">
-                      <Sparkles size={16} /> AI FOOD ASSISTANT
+                {tab === "Discover" && (
+                  <>
+                    <section className="hero">
+                      <div className="orbit" />
+                      <img
+                        className="heroFood"
+                        src="/food0.webp"
+                        alt="Paneer biryani with saffron and mint"
+                      />
+                      <span className="spark">✦</span>
+                      <span className="spark small">✧</span>
+                      <div className="inside">
+                        <div className="eyebrow">
+                          <Sparkles size={16} /> AI FOOD ASSISTANT
+                        </div>
+                        <h1>
+                          What are you
+                          <br />
+                          <em>craving today?</em>
+                        </h1>
+                        {composer()}
+                        <div className="suggestions">
+                          {[
+                            ["Something spicy", Flame, "Show spicy food"],
+                            ["Under ₹300", Wallet, "Show veg lunch under 300"],
+                            ["In 30 min", Clock3, "Show lunch in 30 minutes"],
+                          ].map(([t, Icon, q]) => (
+                            <button key={t} onClick={() => ask(q)}>
+                              <Icon />
+                              {t}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </section>
+                    <div className="row heading">
+                      <h2>Explore by cuisine</h2>
+                      <button
+                        className="link"
+                        onClick={() => {
+                          I("");
+                          show("Cuisines");
+                        }}
+                      >
+                        View all <ChevronRight />
+                      </button>
                     </div>
-                    <h1>
-                      What are you
-                      <br />
-                      <em>craving today?</em>
-                    </h1>
-                    {composer()}
-                    <div className="suggestions">
-                      {[
-                        ["Something spicy", Flame, "Show spicy food"],
-                        ["Under ₹300", Wallet, "Show veg lunch under 300"],
-                        ["In 30 min", Clock3, "Show lunch in 30 minutes"],
-                      ].map(([t, Icon, q]) => (
-                        <button key={t} onClick={() => ask(q)}>
-                          <Icon />
-                          {t}
+                    <div className="cuisines">
+                      {cuisines.slice(0, 6).map((c) => (
+                        <button
+                          key={c}
+                          className={cuisine === c ? "picked" : ""}
+                          onClick={() => I(cuisine === c ? "" : c)}
+                        >
+                          <img alt="" src={"/food" + pics[c] + ".webp"} />
+                          {c}
                         </button>
                       ))}
                     </div>
-                  </div>
-                </section>
-                <div className="row heading">
-                  <h2>Explore by cuisine</h2>
-                  <button
-                    className="link"
-                    onClick={() => {
-                      I("");
-                      show("Cuisines");
-                    }}
-                  >
-                    View all <ChevronRight />
-                  </button>
-                </div>
-                <div className="cuisines">
-                  {cuisines.slice(0, 6).map((c) => (
-                    <button
-                      key={c}
-                      className={cuisine === c ? "picked" : ""}
-                      onClick={() => I(cuisine === c ? "" : c)}
-                    >
-                      <img alt="" src={"/food" + pics[c] + ".webp"} />
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {tab !== "Orders" ? (
-              <>
-                <div className="row heading">
-                  <h2>
-                    {tab === "Saved"
-                      ? "Saved restaurants"
-                      : cuisine || "Restaurants near you"}
-                  </h2>
-                  <div className="actions">
-                    <button
-                      aria-label="Search restaurants"
-                      onClick={() => show("Search")}
-                    >
-                      <Search />
-                    </button>
-                    <button onClick={() => show("Filters")}>
-                      <SlidersHorizontal />
-                      Filters{Object.keys(filters).length ? " •" : ""}
-                    </button>
-                  </div>
-                </div>
-                {(query || cuisine || Object.keys(filters).length > 0) && (
-                  <button
-                    className="link clear"
-                    onClick={() => {
-                      Q("");
-                      I("");
-                      G({});
-                    }}
-                  >
-                    Clear filters {query} <X />
-                  </button>
+                  </>
                 )}
-                <div className="cards">
-                  {rows === null
-                    ? [1, 2, 3].map((n) => <div className="loading" key={n} />)
-                    : list.map((r) => (
-                        <article key={r.id}>
-                          <button className="card" onClick={() => menuOpen(r)}>
-                            <div className="photo">
-                              <img src={photo(r)} alt="" />
-                              <span>
-                                <Clock3 />
-                                {r.eta_minutes} min
-                              </span>
-                            </div>
-                            <div className="details">
-                              <div className="row">
-                                <strong>{r.name}</strong>
-                                <small>
-                                  <Star />
-                                  {r.rating}
-                                </small>
-                              </div>
-                              <p>
-                                {r.cuisine} · From ₹{r.min_dish_price}
-                              </p>
-                            </div>
-                          </button>
-                          <button
-                            aria-label={"Save " + r.name}
-                            className="heart"
-                            aria-pressed={saved.includes(r.id)}
-                            onClick={() => {
-                              const next = saved.includes(r.id)
-                                ? saved.filter((x) => x !== r.id)
-                                : [...saved, r.id];
-                              S(next);
-                              localStorage.setItem(key, JSON.stringify(next));
-                            }}
-                          >
-                            <Heart />
-                          </button>
-                        </article>
-                      ))}
-                </div>
-                {rows && !list.length && (
-                  <p>
-                    {tab === "Saved"
-                      ? "Tap a heart to save restaurants on this device."
-                      : "No matching restaurants. Try changing your filters or city."}
-                  </p>
+                {tab !== "Orders" ? (
+                  <>
+                    <div className="row heading">
+                      <h2>
+                        {tab === "Saved"
+                          ? "Saved restaurants"
+                          : cuisine || "Restaurants near you"}
+                      </h2>
+                      <div className="actions">
+                        <button
+                          aria-label="Search restaurants"
+                          onClick={() => show("Search")}
+                        >
+                          <Search />
+                        </button>
+                        <button onClick={() => show("Filters")}>
+                          <SlidersHorizontal />
+                          Filters{Object.keys(filters).length ? " •" : ""}
+                        </button>
+                      </div>
+                    </div>
+                    {(query || cuisine || Object.keys(filters).length > 0) && (
+                      <button
+                        className="link clear"
+                        onClick={() => {
+                          Q("");
+                          I("");
+                          G({});
+                        }}
+                      >
+                        Clear filters {query} <X />
+                      </button>
+                    )}
+                    <div className="cards">
+                      {rows === null
+                        ? [1, 2, 3].map((n) => (
+                            <div className="loading" key={n} />
+                          ))
+                        : list.map((r) => (
+                            <article key={r.id}>
+                              <button
+                                className="card"
+                                onClick={() => menuOpen(r)}
+                              >
+                                <div className="photo">
+                                  <img src={images[r.id]} alt="" />
+                                  <span>
+                                    <Clock3 />
+                                    {r.eta_minutes} min
+                                  </span>
+                                </div>
+                                <div className="details">
+                                  <div className="row">
+                                    <strong>{r.name}</strong>
+                                    <small>
+                                      <Star />
+                                      {r.rating}
+                                    </small>
+                                  </div>
+                                  <p>
+                                    {r.cuisine} · From ₹{r.min_dish_price}
+                                  </p>
+                                </div>
+                              </button>
+                              <button
+                                aria-label={"Save " + r.name}
+                                className="heart"
+                                aria-pressed={saved.includes(r.id)}
+                                onClick={() => {
+                                  const next = saved.includes(r.id)
+                                    ? saved.filter((x) => x !== r.id)
+                                    : [...saved, r.id];
+                                  S(next);
+                                  notify(
+                                    saved.includes(r.id)
+                                      ? "Removed from saved"
+                                      : "Restaurant saved",
+                                  );
+                                  localStorage.setItem(
+                                    key,
+                                    JSON.stringify(next),
+                                  );
+                                }}
+                              >
+                                <Heart />
+                              </button>
+                            </article>
+                          ))}
+                    </div>
+                    {rows && !list.length && (
+                      <p>
+                        {tab === "Saved"
+                          ? "Tap a heart to save restaurants on this device."
+                          : "No matching restaurants. Try changing your filters or city."}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <h2>Your orders</h2>
+                    <button
+                      className="soft usual"
+                      onClick={() => ask("my usual")}
+                    >
+                      Find my usual <Sparkles />
+                    </button>
+                    {!orders.length && <p>No orders yet.</p>}
+                    {orders.map((o) => (
+                      <button
+                        className="order row"
+                        key={o.order_id}
+                        onClick={() =>
+                          run(async () => {
+                            A(await api("orders/" + o.order_id + "/track"));
+                            M("Track order");
+                          })
+                        }
+                      >
+                        <span className="orderIcon">
+                          <ReceiptText />
+                        </span>
+                        <span className="grow">
+                          Order #{o.order_id.slice(0, 6).toUpperCase()}
+                          <p>
+                            {new Date(o.created_at).toLocaleString("en-IN")}
+                          </p>
+                        </span>
+                        ₹{o.total_amount} <ChevronRight />
+                      </button>
+                    ))}
+                  </>
                 )}
               </>
-            ) : (
-              <>
-                <h2>Your orders</h2>
-                {!orders.length && <p>No orders yet.</p>}
-                {orders.map((o) => (
-                  <button
-                    className="order row"
-                    key={o.order_id}
-                    onClick={() =>
-                      run(async () => {
-                        A(await api("orders/" + o.order_id + "/track"));
-                        M("Track order");
-                      })
-                    }
-                  >
-                    {new Date(o.created_at).toLocaleString()} · ₹
-                    {o.total_amount} <ChevronRight />
-                  </button>
-                ))}
-              </>
-            )}
+            )}{" "}
           </div>
           <aside>
             {bag}
-            {status}
+            {activeStatus}
             <section className="settings">
               <div className="row">
                 <h3>
@@ -991,6 +1105,8 @@ export default function Page() {
       </main>
       {panel && (
         <dialog
+          className={panel === "Ask Genie" ? "chatWindow" : ""}
+          aria-label={panel}
           ref={modal}
           onCancel={(e) => {
             e.preventDefault();
@@ -1003,15 +1119,14 @@ export default function Page() {
           <div className="dialog">
             <div className="row">
               <h2>
-                {panel === "Menu"
-                  ? menu.restaurant_name
-                  : panel === "Account"
-                    ? "Welcome to Twiggy"
-                    : panel === "Cart"
-                      ? "Bag summary"
-                      : panel === "Preferences" && !user
-                        ? "Delivery city"
-                        : panel}
+                {panel === "Ask Genie" && <Sparkles />}
+                {panel === "Account"
+                  ? "Welcome to Twiggy"
+                  : panel === "Cart"
+                    ? "Bag summary"
+                    : panel === "Preferences" && !user
+                      ? "Delivery city"
+                      : panel}
               </h2>
               <button
                 className="close"
@@ -1022,6 +1137,10 @@ export default function Page() {
               </button>
             </div>
             {notice}
+            {panel === "Account" && <AccountTop mode={mode} />}
+            {panel === "Preferences" && user && (
+              <AccountTop profile={user} city={cityName} />
+            )}
             {panel === "Cart" && bag}
             {panel === "Track order" && (
               <>
@@ -1045,37 +1164,6 @@ export default function Page() {
                   >
                     {c}
                   </button>
-                ))}
-              </div>
-            )}
-            {panel === "Menu" && (
-              <div className="scroll">
-                {!user && (
-                  <p>Guest menu · sign in to apply your dietary profile.</p>
-                )}
-                {!menu.dishes.length && <p>No dishes match your profile.</p>}
-                {menu.dishes.map((d) => (
-                  <div className="dish row" key={d.id}>
-                    <div>
-                      <strong>{d.name}</strong>
-                      <p>
-                        ₹{d.price} · {d.veg_type} · {d.eta_minutes} min · Spice{" "}
-                        {d.spice_level}/5
-                      </p>
-                      <small>
-                        {d.allergens.length
-                          ? "Contains " + d.allergens.join(", ")
-                          : "No listed allergens"}
-                      </small>
-                    </div>
-                    <button
-                      className="soft"
-                      disabled={busy || !menu.is_open}
-                      onClick={() => change(d.id, 1, true)}
-                    >
-                      Add <Plus />
-                    </button>
-                  </div>
                 ))}
               </div>
             )}
@@ -1231,6 +1319,20 @@ export default function Page() {
                       I’ll show a preview before placing an order.
                     </p>
                   )}
+                  {!chat.length && (
+                    <div className="quick">
+                      {[
+                        ["Spicy picks under ₹300", "Show spicy food under 300"],
+                        ["A quick lunch", "Show lunch within 30 minutes"],
+                        ["My usual", "my usual"],
+                      ].map(([label, msg]) => (
+                        <button key={msg} onClick={() => ask(msg)}>
+                          {label}
+                          <ChevronRight />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {chat.map((m, i) =>
                     m.prompt ? (
                       <div key={i} className="bubble">
@@ -1243,7 +1345,9 @@ export default function Page() {
                           <details>
                             <summary>{m.tools.length} steps</summary>
                             {m.tools.map((tool, j) => (
-                              <p key={j}>{tool.replaceAll("_", " ")}</p>
+                              <p className="trace" key={j}>
+                                {j + 1}. {tool.replaceAll("_", " ")}
+                              </p>
                             ))}
                           </details>
                         )}
@@ -1265,29 +1369,23 @@ export default function Page() {
                     ),
                   )}
                   {answer.preview && (
-                    <div className="row">
-                      <button
-                        disabled={busy}
-                        className="primary"
-                        onClick={() => ask("yes")}
-                      >
-                        {answer.extra ? "Confirm again" : "Yes, place order"}
-                      </button>
-                      <button className="soft" onClick={() => ask("no")}>
-                        Keep cart
-                      </button>
-                    </div>
+                    <Review
+                      summary={answer.summary}
+                      extra={answer.extra}
+                      busy={busy}
+                      cart={cart}
+                      ask={ask}
+                    />
                   )}
-                  {answer.choices?.map((name, i) => (
-                    <button
-                      className="order"
-                      key={i}
-                      onClick={() => ask(String(i + 1))}
-                    >
-                      {i + 1}. {name}
-                    </button>
+                  {answer.choices?.map((dish, i) => (
+                    <Choice
+                      key={dish.id}
+                      dish={dish}
+                      index={i}
+                      select={() => ask(String(i + 1))}
+                    />
                   ))}
-                  {status}
+                  {activeStatus}
                   <div ref={bottom} />
                 </div>
                 {composer()}

@@ -35,6 +35,10 @@ try {
   await page.waitForTimeout(350);
   await page.locator(".card").first().click();
   await page.locator(".dish").first().waitFor();
+  await page.waitForTimeout(400);
+  await snap("menu");
+  await page.getByLabel("Search this menu").fill("paneer");
+  assert.match(await page.locator(".dish").first().innerText(), /paneer/i);
   await click("Close");
   await click("Try a demo");
   await click("Start demo");
@@ -45,6 +49,8 @@ try {
   };
   await send("fruit custard under 300");
   await page.getByText("Yes, place order").waitFor();
+  await page.locator("dialog .receipt .lineitem").waitFor();
+  await page.waitForTimeout(350);
   await snap("chat");
   await click("Yes, place order");
   await page
@@ -52,13 +58,20 @@ try {
     .first()
     .waitFor();
   await page.locator("dialog .status").waitFor();
-  await page.locator("dialog .status button").click();
+  await page.locator("dialog .status .timeline").waitFor();
+  await page.locator("dialog .status").getByText("Cancel order").click();
+  await page
+    .locator("dialog .status")
+    .getByText("Confirm cancellation")
+    .click();
   await page
     .locator("dialog")
     .getByText(/CANCELLED/)
     .first()
     .waitFor();
   await click("Close");
+  await page.getByRole("button", { name: "Dismiss order" }).click();
+  assert.equal(await page.locator("aside .status").count(), 0);
   await click("Orders");
   await page.locator(".order").first().waitFor();
   await click("Discover");
@@ -70,9 +83,9 @@ try {
   await page.locator(".dish").first().waitFor();
   assert.match(await page.locator(".dish").first().innerText(), /paneer/i);
   await click("Add");
-  await page.locator("dialog .step").waitFor();
-  await page.locator("dialog .step button").first().click();
-  await page.locator("dialog .empty").waitFor();
+  await page.locator("aside .step").waitFor();
+  await page.locator("aside .step button").first().click();
+  await page.locator("aside .empty").waitFor();
   const mobile = await browser.newPage({
     viewport: { width: 375, height: 812 },
   });
@@ -88,6 +101,8 @@ try {
       .locator("dialog")
       .evaluate((d) => d.scrollWidth <= d.clientWidth),
   );
+  if (process.env.SHOTS)
+    await mobile.screenshot({ path: process.env.SHOTS + "/mobilechat.png" });
   await mobile.close();
   console.log(
     "PASS guest, mobile, menu, demo, MCP chat, preview, approve, tracking, cancellation, orders",
