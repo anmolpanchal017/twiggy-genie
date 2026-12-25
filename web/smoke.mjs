@@ -142,6 +142,38 @@ try {
   await mobile.getByText(/the fastest/).waitFor();
   await mobile.locator(".option").first().click();
   await mobile.getByText("Yes, place order").waitFor();
+  // Simulate a missing microphone and a dictation provider saying "yes".
+  // A transcript must never be submitted automatically.
+  await mobile.evaluate(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: {
+        getUserMedia: async () => {
+          throw Error("unavailable");
+        },
+      },
+    });
+    window.SpeechRecognition = class {
+      start() {
+        setTimeout(() => {
+          this.onresult({ results: [[{ transcript: "yes" }]] });
+          this.onend();
+        }, 50);
+      }
+      stop() {}
+    };
+  });
+  let submitted = 0;
+  mobile.on("request", (r) => {
+    if (r.url().endsWith("/web/chat")) submitted++;
+  });
+  await mobile.locator("dialog [aria-label='Record voice']").click();
+  await mobile.locator("dialog .voiceRetry").click();
+  await mobile.waitForFunction(
+    () => document.querySelector("dialog .composer input")?.value === "yes",
+  );
+  await mobile.getByText("Yes, place order").waitFor();
+  assert.equal(submitted, 0);
+  console.log("PASS simulated voice retry requires manual submission");
   await mobile.close();
   console.log(
     "PASS guest, mobile, menu, demo, MCP chat, preview, approve, tracking, cancellation, orders",

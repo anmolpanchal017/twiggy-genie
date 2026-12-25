@@ -4,17 +4,17 @@ An authenticated AI-agent food ordering project for India AI Open. Next.js, Reac
 
 ## Upgrade on Windows from the previous local builds
 
-For the 46-commit V4 version at `572d4bc`, stop both servers and use the local update bundle in the existing repository. Adjust the download path if needed.
+For the V4 or V5 version at `572d4bc` or `d31f2b6`, stop both servers and use the local update bundle in the existing repository. Adjust the download path if needed.
 
 ```powershell
 git status --short
-git bundle verify "D:\Downloads\Twiggy-V5.bundle"
-git pull --ff-only "D:\Downloads\Twiggy-V5.bundle" main
+git bundle verify "D:\Downloads\Twiggy-V6.bundle"
+git pull --ff-only "D:\Downloads\Twiggy-V6.bundle" main
 ```
 
-Run `npm.cmd ci` inside `web` to install the updated dependencies. No new SQL migration is needed.
+If upgrading from V5 you can reuse your installed dependencies. **Apply supabase/migrations/012_group_orders.sql once in the Supabase SQL editor** after migrations 001–011. Copy only the SQL contents. The isolated demo applies all migrations on startup.
 
-**ZIP alternative**. Stop both servers with Ctrl+C. Extract the new ZIP separately. From your existing clean repository, run `git pull --ff-only "C:\path\to\extracted\twiggy-genie" main` with the real extracted folder. This reads local Git objects, preserves ignored .env and .venv, and contacts no GitHub account. Run `uv sync --locked`, then start the two servers below. No database migrations were added in this upgrade. Alternatively use the fresh extraction with a private local copy of your .env. Keep old files until verified.
+**ZIP alternative**. Stop both servers with Ctrl+C. Extract the new ZIP separately. From your existing clean repository, run `git pull --ff-only "C:\path\to\extracted\twiggy-genie" main` with the real extracted folder. This reads local Git objects, preserves ignored .env and .venv, and contacts no GitHub account. Run `uv sync --locked`, then start the two servers below. Apply migration 012 as above. Alternatively use the fresh extraction with a private local copy of your .env. Keep old files until verified.
 
 ## Start here — local demo without credentials
 
@@ -37,7 +37,7 @@ Open http://localhost:3000 and choose **Try a demo** in Food preferences, or use
 
 ## Use your existing Supabase project (recommended for submission)
 
-1. In Supabase SQL Editor, apply migrations **009, 010 and 011** in order if you already ran 001–008. For a fresh database run all eleven in order, then `uv run python -m scripts.seed_catalog`. Never rerun already executed create-table migrations.
+1. In Supabase SQL Editor, apply migrations **009, 010, 011 and 012** in order if you already ran 001–008. For a fresh database run all twelve in order, then `uv run python -m scripts.seed_catalog`. Never rerun already executed create-table migrations.
 2. Copy .env.example to .env and supply your own SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY. Do not commit these. Enable the Email provider. The publishable/anon key supports user sign-in; the secret/service_role key stays on the API side.
 3. Set EVAL_ENABLED=true for the evaluator and false for normal production. Evaluation users are freshly generated, confirmed, with synthetic delivery coordinates at the city centre. The endpoint has a per-IP in-memory limit (60/minute, configurable through EVAL_RATE_PER_MINUTE). At scale use a gateway/distributed limiter and periodically clean up evaluation accounts with a retention policy.
 4. Run `uv sync --locked` and `uv run python -m scripts.check_supabase`.
@@ -67,6 +67,19 @@ The model can return validated search hints only. Cart mutations and checkout ar
 Use “Show spicy food” then “inmein se sabse jaldi kaunsa aayega?” or tap Fastest, Cheapest or Least spicy. This compares only the current cards, preserves their numbers and does not add to the cart. Cheapest includes the requested quantity. Select a number to review. Read aloud includes the dish details even though the web reply uses a shorter introduction.
 
 “Abhi kya khau?” or Picks for right now ranks eligible dishes by Indian local time. Breakfast starts at 05:00, lunch at 11:00, snacks at 16:00, dinner at 19:00 and late-night picks at 23:00. These are ranking preferences followed by ETA and rating. The same budget, dietary and allergy rules apply.
+
+### Shared ordering in Next.js
+
+1. Sign in, add one dish and select **Start group order** in your cart. Create an invite and copy its link. Your original items stay private. A new invite replaces your older one.
+2. Open the link in a private window as a different user in the same city. On localhost use a second browser session on the same machine. Friends on other devices need a reachable web URL. Treat the link as private. Any signed-in person with the link and matching city can see shared picks and suggest dishes for 30 minutes.
+3. Choose dishes using + or −. The list refreshes every five seconds. Only picks matching both the contributor and host profiles are accepted. Review listed allergens for your own food. The group does not guarantee compatibility between different contributors.
+4. The host selects **Move picks to cart**. This consumes the link and adds all suggestions in one transaction. Review the combined total, then request a new preview and confirm. A host can instead close the invite without adding anything. If you edit your private cart, create a fresh link. Forgetting the link only removes the local shortcut.
+
+### Genie updates
+
+- Ask “mujhe kuch streat food khana hai lekin samajh nhi aa rha ky khau” in Chennai. If there is no Street Food match, Genie labels other qualifying snacks. “Kuch spicy me to hoga” and “Show spicy food” request suggestions without adding a dish.
+- **Frequently ordered** or “meri pasand” ranks dishes from up to 25 non-cancelled orders. Genie checks current menus, prices and preferences before showing up to three. “My usual” still checks the most recent order.
+- If Groq transcription fails, retry with browser speech where available. This starts a new recording. The browser provider may process audio. Review or edit text before sending. A spoken “yes” is never submitted automatically.
 
 ### Web client
 
@@ -110,9 +123,9 @@ This starts an isolated database, runs integration tests, the actual Streamlit A
 
 Run the isolated demo above with GENIE_KEY empty. In web, run `npm.cmd ci`, `npm.cmd run build`, then `npm.cmd start`. In a separate web terminal run `npx.cmd playwright install chromium`, set `$env:TWIGGY_LOCAL_TEST="1"` in PowerShell and run `npm.cmd test`. This creates demo users and places and cancels a simulated order. Never point this check at a production API.
 
-The production build and Chromium smoke test passed on Linux. Covered guest browsing, saved restaurants, phone layout, search, menu, cart edits, agent steps, preview, approval, tracking and cancellation. Live Supabase, real microphone playback, live hosted inference and Windows were not exercised in this run.
+The production build and Chromium smoke test passed on Linux. Covered two separate sessions sharing picks, host import, frequent dishes, guest browsing, saved restaurants, phone layout, search, menu, cart edits, agent steps, preview, approval, tracking and cancellation. Live Supabase, real microphone playback, live hosted inference and Windows were not exercised in this run.
 
-### V5 local regression results
+### V6 local regression results
 
 | Metric | Result |
 |---|---:|
@@ -121,9 +134,9 @@ The production build and Chromium smoke test passed on Linux. Covered guest brow
 | Constraint violations observed | 0 |
 | Execution errors | 0 |
 | Mean tool calls | 2.975 |
-| Mean latency | 195.775 ms |
+| Mean latency | 162.85 ms |
 | Model inference cost | US$0 |
-| Pytest (integration and regression) | 16 passed |
+| Pytest (integration and regression) | 20 passed |
 | Streamlit end-to-end test | passed |
 | SQL expiry, role privileges, lifecycle & late cancellation | passed |
 
