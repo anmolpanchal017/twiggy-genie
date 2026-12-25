@@ -30,6 +30,8 @@ def search_restaurants(
     max_price: int | None = Query(None, gt=0),
     min_rating: float | None = Query(None, ge=0, le=5),
     max_eta: int | None = Query(None, gt=0),
+    veg_only: bool=False,
+    max_spice: int | None=Query(None,ge=0,le=5),
     min_spice: int | None = Query(None, ge=0, le=5),
     limit: int = Query(20, ge=1, le=100),
     user: AuthenticatedUser = Depends(get_current_user),
@@ -42,7 +44,7 @@ def search_restaurants(
         max_price=max_price,
         min_rating=min_rating,
         max_eta=max_eta,
-        min_spice=min_spice,
+        min_spice=min_spice, max_spice=max_spice, veg_only=veg_only,
         limit=limit,
     )
 
@@ -56,6 +58,8 @@ def get_menu(
     query: str | None = Query(None, max_length=100),
     max_price: int | None = Query(None, gt=0),
     max_eta: int | None = Query(None, gt=0),
+    veg_only: bool=False,
+    max_spice: int | None=Query(None,ge=0,le=5),
     min_spice: int | None = Query(None, ge=0, le=5),
     user: AuthenticatedUser = Depends(get_current_user),
 ):
@@ -66,5 +70,5 @@ def get_menu(
         query=query,
         max_price=max_price,
         max_eta=max_eta,
-        min_spice=min_spice,
+        min_spice=min_spice, max_spice=max_spice, veg_only=veg_only,
     )

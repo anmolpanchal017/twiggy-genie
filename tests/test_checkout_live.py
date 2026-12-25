@@ -13,7 +13,7 @@ BASE = "http://127.0.0.1:8000/api"
 
 def call(token, path, body=None, expected=200, method="POST"):
     headers = {"Authorization": f"Bearer {token}"} if token else {}
-    r = httpx.request(method, BASE + path, json=body, headers=headers, timeout=45)
+    r = httpx.request(method, BASE + path, json=body, headers=headers, timeout=45, trust_env=False)
     if r.status_code != expected:
         pytest.fail(f"{method} {path} expected {expected}, got {r.status_code}")
     return r.json()
@@ -70,7 +70,7 @@ def test_concurrent_replay():
     body = preview(t, 1)
 
     def send(_):
-        return httpx.post(BASE + "/orders/place", json=body, timeout=45,
+        return httpx.post(BASE + "/orders/place", json=body, timeout=45, trust_env=False,
                           headers={"Authorization": f"Bearer {t}"}).status_code
 
     with ThreadPoolExecutor(max_workers=2) as pool:

@@ -93,7 +93,7 @@ class Local:
         with connect() as db: db.execute("DELETE FROM auth.users WHERE id=%s",(uid,))
 
     def rpc(self,name,args):
-        assert name in ('get_cart_snapshot','mutate_cart','preview_order','place_order','order_progress')
+        assert name in ('get_cart_snapshot','mutate_cart','preview_order','place_order','order_progress','swap_dish')
         def run():
             with connect() as db:
                 try:

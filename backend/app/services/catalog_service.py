@@ -52,6 +52,7 @@ def filter_dishes(
     query=None,
     max_eta=None,
     min_spice=None,
+    max_spice=None, veg_only=False, exclude=None,
 ):
 
     results = []
@@ -65,6 +66,9 @@ def filter_dishes(
         ):
             continue
 
+        if max_spice is not None and dish["spice_level"] > max_spice: continue
+        if veg_only and dish["veg_type"]!="veg": continue
+        if exclude and not is_dish_allowed(dish,profile.diet,exclude): continue
         if dish["price"] > budget:
             continue
 
@@ -106,6 +110,7 @@ def search_restaurants(
     min_rating: float | None = None,
     max_eta: int | None = None,
     min_spice: int | None = None,
+    max_spice=None, veg_only=False, exclude=None,
     limit: int = 20,
 ):
 
@@ -196,7 +201,7 @@ def search_restaurants(
             budget=budget,
             query=dish_query,
             max_eta=max_eta,
-            min_spice=min_spice,
+            min_spice=min_spice,max_spice=max_spice,veg_only=veg_only,exclude=exclude,
         )
 
         if not matching:
@@ -214,7 +219,7 @@ def search_restaurants(
                     dish.price
                     for dish in matching
                 ),
-                matching_dishes=len(matching),
+                matching_dishes=len(matching), matches=matching[:4],
             )
         )
 
@@ -238,6 +243,7 @@ def get_menu(
     max_price: int | None = None,
     max_eta: int | None = None,
     min_spice: int | None = None,
+    max_spice=None, veg_only=False, exclude=None,
 ):
 
     profile = get_profile(user)
@@ -294,7 +300,7 @@ def get_menu(
         budget=budget,
         query=query,
         max_eta=max_eta,
-        min_spice=min_spice,
+        min_spice=min_spice,max_spice=max_spice,veg_only=veg_only,exclude=exclude,
     )
 
     return MenuResponse(

@@ -1,3 +1,5 @@
+from backend.app.tools import Protected, lifespan
+from starlette.routing import Route
 
 from fastapi import FastAPI
 from backend.app.api.routes.tracking import router as tracking_router
@@ -12,6 +14,7 @@ from backend.app.api.routes.checkout import router as checkout_router
 
 
 app = FastAPI(
+    lifespan=lifespan,
     title="Twiggy Genie API",
     description="AI-powered food ordering platform over MCP",
     version="0.1.0",
@@ -49,3 +52,4 @@ def health():
     }
 
 
+app.router.routes.append(Route("/mcp",Protected()))

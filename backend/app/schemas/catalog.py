@@ -29,6 +29,7 @@ class RestaurantResponse(BaseModel):
     eta_minutes: int
     min_dish_price: int
     matching_dishes: int
+    matches: list[DishResponse]
 
 
 class RestaurantSearchResponse(BaseModel):
