@@ -1,6 +1,8 @@
 """Constrained ordering agent. Only literal user approvals can advance checkout."""
 
-import os, re, logging
+import os
+import re
+import logging
 from pydantic import BaseModel, Field, ConfigDict
 import httpx
 from genie.client import call, ToolError
@@ -291,6 +293,12 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             for word in ("swap", "replace", "less spicy", "kam teekha", "less hot")
         )
         items = cart["items"]
+        if (
+            not items
+            and "kam teekha" in q
+            and not any(x in q for x in ("swap", "replace"))
+        ):
+            swap = False
         if change or swap:
             if len(items) != 1:
                 return "Which dish should I change?"
@@ -376,7 +384,10 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             cap = min(cap, state.get("limits", {}).get("cap", cap))
             exclusions.update(state.get("limits", {}).get("exclude", []))
         words = q.split(" for ")[-1] if swap else q
-        query = next((x for x in DISHES if x in words), None)
+        query = next(
+            (x for x in DISHES if re.search(r"\b" + re.escape(x) + r"s?\b", words)),
+            None,
+        )
         cuisine = next((x for x in CUISINES if x in q), None) if not query else None
         named = re.search(r"from ([a-z ]+\d+)", q)
         if named:
@@ -386,7 +397,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             args.update(max_spice=max(0, state.get("spice", 3) - 1))
             if "less spicy" in q or "kam teekha" in q:
                 query = None
-        elif re.search("not spicy|mild|no spice|teekha nahi|bina mirch", q):
+        elif re.search("not spicy|mild|no spice|kam teekha|teekha nahi|bina mirch", q):
             args["max_spice"] = 1
         elif re.search("spicy|teekha|tikha", q):
             args["min_spice"] = 3
@@ -398,6 +409,15 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             )
             if not query and not cuisine:
                 query = hints.get("query")
+                if query in {
+                    "something",
+                    "food",
+                    "kuch",
+                    "khana",
+                    "anything",
+                    "something spicy",
+                }:
+                    query = None
                 cuisine = hints.get("cuisine") if not query else None
             if not args:
                 args.update(
@@ -415,8 +435,8 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             args["cuisine"] = cuisine
         if eta:
             args["max_eta"] = int(eta[1])
-        elif limits.get("eta"):
-            args["max_eta"] = limits["eta"]
+        if limits.get("eta"):
+            args["max_eta"] = min(args.get("max_eta", limits["eta"]), limits["eta"])
         if limits.get("veg"):
             args["veg_only"] = True
         if re.search(r"\b(veg|vegetarian|shakahari)\b", q) and "non-veg" not in q:

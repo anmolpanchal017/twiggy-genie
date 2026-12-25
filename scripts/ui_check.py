@@ -15,3 +15,9 @@ next(b for b in app.button if b.label=="Yes, place order").click().run()
 assert not app.exception
 assert app.session_state["agent"]["order"]
 print("PASS: Streamlit demo login, chat, preview, separate confirmation, and order")
+app.chat_input[0].set_value("my usual").run()
+assert not app.exception and app.session_state["agent"]["choices"]
+app.chat_input[0].set_value("pehla").run()
+assert not app.exception and app.session_state["agent"]["preview"]
+assert app.session_state["agent"]["preview"]["items"][0]["name"].lower().startswith("fruit custard")
+print("PASS: history to refreshed menu to numbered choice and preview")

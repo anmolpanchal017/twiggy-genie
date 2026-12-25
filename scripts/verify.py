@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 env=dict(os.environ,TWIGGY_CHECKOUT_TEST="1",EVAL_RATE_PER_MINUTE="200",API_BASE_URL="http://127.0.0.1:8000")
-env.pop("GENIE_KEY",None)
+env["GENIE_KEY"]=""
 with httpx.Client(trust_env=False,timeout=1) as http:
     try:
         http.get(env["API_BASE_URL"]+"/health")

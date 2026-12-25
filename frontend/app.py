@@ -9,7 +9,6 @@ import asyncio
 import os
 import time
 import json
-import streamlit.components.v1 as components
 from genie.voice import voice_key, transcribe
 import httpx
 import streamlit as st
@@ -285,7 +284,7 @@ for msg in S.history:
 
 if S.history and S.history[-1]["role"] == "assistant":
     safe = json.dumps(S.history[-1]["text"]).replace("<", r"\u003c")
-    components.html(
+    st.iframe(
         """<button style="cursor:pointer;padding:7px 14px;border:1px solid #bdd4c7;border-radius:20px;color:#174c39;background:#fff;font:14px sans-serif">▶ Listen</button>
     <script>const b=document.querySelector("button"); b.onclick=()=>{
       if(!window.speechSynthesis){b.textContent="Speech unavailable";return}
