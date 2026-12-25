@@ -284,6 +284,7 @@ export function Choice({ dish, index, select }) {
           {dish.spice_level}/5
         </p>
         <small>
+          {dish.ordered_times && `Ordered ${dish.ordered_times}× · `}
           {dish.allergens.length
             ? "Contains " + dish.allergens.join(", ").replaceAll("_", " ")
             : "No listed allergens"}

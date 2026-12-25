@@ -43,3 +43,30 @@ def test_changed_preferences_and_cart():
     act(guest, "set", 422, room=room, revision=2, dish="D0757", qty=1)
     call(host, "/cart/items/D0757", dict(quantity=2), method="PATCH")
     act(host, "import", 409, room=room, revision=2)
+
+
+def test_favourite_isolation_and_profile_recheck():
+    import httpx
+    import json
+    from uuid import uuid4
+    from test_checkout_live import BASE
+
+    def choices(t):
+        r = httpx.post(
+            BASE + "/web/chat",
+            headers={"Authorization": f"Bearer {t}"},
+            json={"text": "my favourites", "thread": str(uuid4())},
+            timeout=20,
+            trust_env=False,
+        )
+        r.raise_for_status()
+        return json.loads(r.text.splitlines()[-1])["choices"]
+
+    t, other = fresh(), fresh()
+    for _ in range(2):
+        call(t, "/orders/place", preview(t, 1), 201)
+    result = choices(t)
+    assert len(result) == 1 and result[0]["ordered_times"] == 2
+    assert not choices(other)
+    call(t, "/profile", dict(allergens=["milk"]), method="PATCH")
+    assert not choices(t)

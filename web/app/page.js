@@ -39,7 +39,9 @@ import {
   photos,
   dishPhoto,
 } from "./experience";
-import { record } from "./voice";
+import { Group } from "./group";
+import { Users } from "lucide-react";
+import { record, browserDictation } from "./voice";
 const centers = {
   Bengaluru: [12.9716, 77.5946],
   Mumbai: [19.076, 72.8777],
@@ -172,6 +174,36 @@ export default function Page() {
     bottom = useRef(null),
     pending = useRef(null),
     modal = useRef(null);
+  const [room, setRoom] = useState(null);
+  const joining = useRef(false);
+  function saveRoom(id) {
+    setRoom(id);
+    if (id) sessionStorage.setItem("tg-group", id);
+    else sessionStorage.removeItem("tg-group");
+  }
+  useEffect(() => {
+    const read = () => {
+      const found = location.hash.match(/^#group=([0-9a-f-]{36})$/i);
+      if (found) {
+        joining.current = true;
+        saveRoom(found[1]);
+        history.replaceState(null, "", location.pathname);
+      } else setRoom(sessionStorage.getItem("tg-group"));
+    };
+    read();
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, []);
+  useEffect(() => {
+    if (!ready || !joining.current || !room) return;
+    if (!user) {
+      if (!panel) auth(null);
+      return;
+    }
+    if (!user.address || !user.city) return;
+    joining.current = false;
+    show("Group order");
+  }, [user, ready, room]);
   const cityName = user?.city || city;
   const key = "twiggy-saved-" + (user?.id || "guest");
   const show = (name) => {
@@ -529,6 +561,32 @@ export default function Page() {
       }),
     );
   }
+  const [retryVoice, offer] = useState(false);
+  const [listening, listen] = useState(false);
+  function retryBrowser() {
+    try {
+      stop.current = browserDictation(
+        (value) => {
+          V(false);
+          listen(false);
+          F(value.slice(0, 600));
+          offer(false);
+          E("");
+          notify("Review the transcript before sending");
+        },
+        (msg) => {
+          V(false);
+          listen(false);
+          E(msg);
+        },
+      );
+      V(true);
+      listen(true);
+      E("");
+    } catch (e) {
+      E(e.message);
+    }
+  }
   function mic() {
     if (recording) {
       stop.current?.();
@@ -536,20 +594,29 @@ export default function Page() {
     }
     requireUser(async () => {
       try {
+        offer(false);
         stop.current = await record(
           async (audio) => {
             V(false);
-            await run(async () =>
-              F((await api("web/voice", "POST", audio)).text),
-            );
+            await run(async () => {
+              try {
+                F((await api("web/voice", "POST", audio)).text.slice(0, 600));
+                notify("Review the transcript before sending");
+              } catch (error) {
+                offer(true);
+                throw error;
+              }
+            });
           },
           (err) => {
             V(false);
+            offer(true);
             E(err.message);
           },
         );
         V(true);
       } catch {
+        offer(true);
         E("Please allow microphone access on HTTPS or localhost.");
       }
     });
@@ -591,8 +658,16 @@ export default function Page() {
             <ArrowUp size={23} />
           </button>
         </form>
+        {retryVoice && !recording && (
+          <button type="button" className="voiceRetry" onClick={retryBrowser}>
+            Retry with browser speech · audio may go to your browser provider
+          </button>
+        )}
         {recording && (
-          <small>Recording • tap stop to transcribe with Groq</small>
+          <small>
+            {listening ? "Browser dictation" : "Recording with Groq"} · Tap
+            stop, then review
+          </small>
         )}
       </>
     );
@@ -622,6 +697,12 @@ export default function Page() {
           {count} {count === 1 ? "item" : "items"}
         </span>
       </div>
+      {user && (count > 0 || room) && (
+        <button className="link groupLink" onClick={() => show("Group order")}>
+          <Users />
+          {room ? "Open group" : "Start group order"}
+        </button>
+      )}
       {!count ? (
         <div className="empty">
           <img src="/bag.svg" alt="" />
@@ -1024,6 +1105,14 @@ export default function Page() {
                     >
                       Find my usual <Sparkles />
                     </button>
+                    {orders.length > 0 && (
+                      <button
+                        className="soft usual"
+                        onClick={() => ask("my favourites")}
+                      >
+                        Frequently ordered <Sparkles />
+                      </button>
+                    )}
                     {!orders.length && <p>No orders yet.</p>}
                     {orders.map((o) => (
                       <button
@@ -1145,6 +1234,25 @@ export default function Page() {
               <AccountTop profile={user} city={cityName} />
             )}
             {panel === "Cart" && bag}
+            {panel === "Group order" && (
+              <Group
+                api={api}
+                room={room}
+                save={saveRoom}
+                finish={async (imported) => {
+                  saveRoom(null);
+                  M("");
+                  if (imported) {
+                    reset();
+                    await run(async () => {
+                      K(await api("cart"));
+                      M("Cart");
+                      notify("Group picks added");
+                    });
+                  }
+                }}
+              />
+            )}
             {panel === "Track order" && (
               <>
                 {status}
@@ -1233,6 +1341,7 @@ export default function Page() {
                     className="link"
                     onClick={() =>
                       run(async () => {
+                        saveRoom(null);
                         await api("auth/logout", "POST");
                         location.reload();
                       })
@@ -1328,6 +1437,7 @@ export default function Page() {
                         ["Spicy picks under ₹300", "Show spicy food under 300"],
                         ["Picks for right now", "Suggest for now"],
                         ["My usual", "my usual"],
+                        ["Frequently ordered", "my favourites"],
                       ].map(([label, msg]) => (
                         <button key={msg} onClick={() => ask(msg)}>
                           {label}

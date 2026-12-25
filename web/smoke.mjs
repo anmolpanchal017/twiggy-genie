@@ -52,6 +52,33 @@ try {
   await page.locator("dialog .receipt .lineitem").waitFor();
   await page.waitForTimeout(350);
   await snap("chat");
+  await click("Close");
+  await click("Start group order");
+  await click("Create invite");
+  const invite = await page.getByLabel("Invite link").inputValue();
+  const friend = await browser.newPage({
+    viewport: { width: 375, height: 812 },
+  });
+  friend.setDefaultTimeout(12000);
+  await friend.goto(invite);
+  await friend.getByText("Try demo", { exact: true }).click();
+  await friend.getByText("Start demo", { exact: true }).click();
+  await friend.locator(".party .pick button").first().click();
+  await friend.getByText(/You · 1/).waitFor();
+  assert(
+    await friend
+      .locator("dialog")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
+  assert.equal(await friend.getByText(/Move picks/).count(), 0);
+  await page.getByText(/Friend · 1/).waitFor();
+  await page.getByText(/Move picks/).click();
+  await page.locator("dialog").getByText("Review order").click();
+  await page.locator("dialog .receipt .lineitem").first().waitFor();
+  await friend.close();
+  console.log(
+    "PASS group invitation, guest pick, host merge and fresh preview",
+  );
   await click("Yes, place order");
   await page
     .getByText(/Order placed for/)
@@ -59,6 +86,10 @@ try {
     .waitFor();
   await page.locator("dialog .status").waitFor();
   await page.locator("dialog .status .timeline").waitFor();
+  await page.locator("dialog .composer input").fill("my favourites");
+  await page.locator("dialog .send").click();
+  await page.locator(".option").first().waitFor();
+  assert.match(await page.locator(".option").first().innerText(), /Ordered 1/);
   await page.locator("dialog .status").getByText("Cancel order").click();
   await page
     .locator("dialog .status")

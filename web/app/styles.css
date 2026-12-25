@@ -1438,3 +1438,67 @@ aside {
   background: #125e44;
   color: white;
 }
+.party,
+.party .invite {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.party {
+  margin-top: 18px;
+}
+.party .invite {
+  background: #eff6ed;
+  padding: 18px;
+  border-radius: 18px;
+}
+.party input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #bfd1c6;
+  border-radius: 10px;
+}
+.party small,
+.party p {
+  display: block;
+  color: #53645b;
+  line-height: 1.45;
+  margin: 0;
+}
+.party [role="alert"] {
+  color: #943b22;
+  background: #fff1ec;
+  padding: 10px;
+  border-radius: 10px;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid #eee;
+  font-size: 14px;
+}
+.pick img {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.pick .step {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.bag .groupLink {
+  width: 100%;
+  justify-content: center;
+  margin-top: 15px;
+}
+.voiceRetry {
+  background: #f8fbf1;
+  color: #16573b;
+  border-radius: 15px;
+  padding: 10px 12px;
+  font-size: 13px;
+}

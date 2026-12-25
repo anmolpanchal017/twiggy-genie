@@ -16,6 +16,14 @@ def main():
         h={"Authorization":"Bearer "+token}
         def req(method,path,body=None,status=200):return request(method,path,body,status,h)
         req("POST","/api/cart/items",dict(dish_id="D0757",quantity=1))
+        room=req("POST","/api/groups",dict(action="create"))["room"]
+        with connect() as db:
+            db.execute("UPDATE food_groups SET expires=now()-interval '1 minute' WHERE id=%s",(room,))
+            for fn in ("food_group(uuid,text,uuid,text,integer,integer)","frequent_dishes(uuid)"):
+                for role in ("anon","authenticated","service_role"):
+                    permission=db.execute("SELECT has_function_privilege(%s,%s,'execute') AS ok",(role,fn)).fetchone()
+                    assert permission["ok"] == (role=="service_role")
+        req("POST","/api/groups",dict(action="view",room=room),404)
         p=req("POST","/api/orders/preview")
         with connect() as db:
             db.execute("UPDATE order_confirmations SET created_at=now()-interval '10 minutes',expires_at=now()-interval '5 minutes' WHERE id=%s",(p['confirmation_id'],))

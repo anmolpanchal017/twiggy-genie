@@ -1,7 +1,14 @@
 export async function record(callback, fail) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const chunks = [];
-  const recorder = new MediaRecorder(stream);
+  let recorder;
+  const release = () => stream.getTracks().forEach((t) => t.stop());
+  try {
+    recorder = new MediaRecorder(stream);
+  } catch (error) {
+    release();
+    throw error;
+  }
   recorder.ondataavailable = (e) => chunks.push(e.data);
   recorder.onstop = async () => {
     stream.getTracks().forEach((t) => t.stop());
@@ -34,10 +41,47 @@ export async function record(callback, fail) {
       fail(e);
     }
   };
-  recorder.start();
+  try {
+    recorder.start();
+  } catch (error) {
+    release();
+    throw error;
+  }
   const end = () => {
     if (recorder.state === "recording") recorder.stop();
   };
   setTimeout(end, 30000);
   return end;
+}
+
+// Opt-in retry, never reuse or silently forward the previous recording.
+export function browserDictation(done, fail) {
+  const Recognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition)
+    throw Error("Browser dictation unavailable. Type your request instead.");
+  const speech = new Recognition();
+  speech.lang = "en-IN";
+  speech.interimResults = false;
+  let text = "",
+    problem = "";
+  speech.onresult = (e) => {
+    text = e.results[0][0].transcript.trim();
+  };
+  speech.onerror = () => {
+    problem = "Speech unavailable. Check browser permissions or type instead.";
+  };
+  const timer = setTimeout(() => speech.stop(), 30000);
+  speech.onend = () => {
+    clearTimeout(timer);
+    if (text) done(text);
+    else fail(problem || "No speech detected.");
+  };
+  try {
+    speech.start();
+  } catch (error) {
+    clearTimeout(timer);
+    throw error;
+  }
+  return () => speech.stop();
 }
