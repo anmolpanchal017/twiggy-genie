@@ -2,7 +2,11 @@
 
 ```mermaid
 flowchart TD
-  A[Streamlit Genie] --> K[Optional search hints and opt-in transcription]
+  W[Next.js web UI] --> P[Same-origin Next.js proxy]
+  P --> F
+  P --> A[FastAPI Genie chat]
+  A --> K[Optional search hints and opt-in transcription]
+  S[Optional Streamlit client] --> C
   A --> C[Official MCP client]
   B[External MCP clients] --> D["/mcp"]
   C --> D
@@ -23,7 +27,12 @@ The optional local rehearsal adapter replaces Supabase network access with an is
 - Preview captures the cart plus profile and computed ETA. Placement checks expiration, ownership, version, full snapshot equality and current dietary/budget restrictions inside a single transaction. Confirmation is consumed atomically with creating order and items and deleting cart. Simultaneous replay cannot duplicate an order.
 - Additional approval challenge exists for amount > ₹2,000. The database cannot independently prove that an external assistant heard the human say yes; the web agent requires separate explicit turns.
 - Restaurant descriptions are deliberately omitted from catalogue responses. Allergen normalization covers actual dataset values and common aliases. Food allergy claims are limited to supplied dataset tags, not real-world cross-contact guarantees.
-- Haversine distance at 20 km/h + maximum prep minutes provides simulated ETA. The status simulator is accelerated (30/60/120/180 sec) and catches up missed stages on tracking/cancel calls, serialized under an order row lock. Streamlit polls every five seconds. No separate scheduler or SSE tracking push.
+- Haversine distance at 20 km/h + maximum prep minutes provides simulated ETA. The status simulator is accelerated (30/60/120/180 sec) and catches up missed stages on tracking/cancel calls, serialized under an order row lock. Next.js polls active order status every five seconds and refreshes the cart on changes and every ten seconds. No separate scheduler or SSE tracking push.
 - User profile is an explicit source of constraints; one-off chat requests apply additional filters. Conversation state is retained in the web session and lost on refresh/login reset. A profile update invalidates outstanding checkout. The signed-in order list supplies a recent ID. The planner reads it via track_order and checks get_menu before offering repeat dishes. No separate preference database is maintained. Group orders and weather suggestions are outside this build.
 - LLM provider is optional, confined to typed read-only search hints. The model receives search text, never the bearer token or backend order authority. Voice sends audio only on request to the configured Groq service, then requires transcript review. Browser speech synthesis handles playback. For deterministic commands local rules manage multi-turn edits and clarification. Text streamed to the interface is generated from completed tool results; no model token streaming is claimed.
 - A service role credential bypasses RLS; keep it private. Local demo auth is only for development. Real Supabase Auth/JWT, hosted SDK operations and deployment need live configuration and end-to-end verification by the owner.
+
+
+## Browser boundary
+
+The Next.js server forwards the session as a bearer header from an HttpOnly cookie. Browser mutations require a custom request header. The guest browse routes only return allowlisted catalogue fields through the same filtering code and accept a city instead of a user ID. The chat endpoint keys state by authenticated user ID plus conversation UUID, rejects concurrent turns for that key and streams tool activity and formatted replies as NDJSON. Its bounded memory cache is process-local. Use a shared state store and per-thread locks before scaling to multiple API workers. The microphone sends a bounded WAV to the API and requires transcript review. Audio playback uses the browser speech service. Public deployments should apply gateway request-size limits and quotas for paid inference, voice and test account provisioning.

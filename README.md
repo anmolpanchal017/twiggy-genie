@@ -1,8 +1,8 @@
 # Twiggy Genie
 
-An authenticated AI-agent food ordering project for India AI Open. FastAPI, Streamlit, PostgreSQL (Supabase), Python 3.12 and the official MCP SDK. The REST API and the remote MCP server share the commerce service and transactional SQL functions.
+An authenticated AI-agent food ordering project for India AI Open. Next.js, React, FastAPI, PostgreSQL (Supabase), Python 3.12 and the official MCP SDK. The REST API and the remote MCP server share the commerce service and transactional SQL functions.
 
-## Upgrade from commit a1b2819 on Windows
+## Upgrade on Windows from the previous local builds
 
 Stop both servers with Ctrl+C. Extract the new ZIP separately. From your existing clean repository, run `git pull --ff-only "C:\path\to\extracted\twiggy-genie" main` with the real extracted folder. This reads local Git objects, preserves ignored .env and .venv, and contacts no GitHub account. Run `uv sync --locked`, then start the two servers below. No database migrations were added in this upgrade. Alternatively use the fresh extraction with a private local copy of your .env. Keep old files until verified.
 
@@ -16,12 +16,14 @@ uv sync --locked --group demo
 uv run --group demo python -m scripts.demo
 ```
 
-Terminal 2:
+Terminal 2 (Node.js 24 or 26, PowerShell):
 ```
-uv run streamlit run frontend/app.py
+cd web
+npm.cmd ci
+npm.cmd run dev
 ```
 
-Open http://localhost:8501 and choose **Try the demo**. Set city, diet, allergies and budget. Try "fruit custard under 300", "make it two", then review the cart and confirm. Tracking simulates delivery in three minutes. Use http://localhost:8000/docs for Swagger.
+Open http://localhost:3000 and choose **Try a demo** in Food preferences, or use Sign in → Try demo. Set city, diet, allergies and budget. Try "fruit custard under 300", "make it two", then review the cart and confirm. Tracking simulates delivery in three minutes. Use http://localhost:8000/docs for Swagger.
 
 ## Use your existing Supabase project (recommended for submission)
 
@@ -29,11 +31,11 @@ Open http://localhost:8501 and choose **Try the demo**. Set city, diet, allergie
 2. Copy .env.example to .env and supply your own SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY. Do not commit these. Enable the Email provider. The publishable/anon key supports user sign-in; the secret/service_role key stays on the API side.
 3. Set EVAL_ENABLED=true for the evaluator and false for normal production. Evaluation users are freshly generated, confirmed, with synthetic delivery coordinates at the city centre. The endpoint has a per-IP in-memory limit (60/minute, configurable through EVAL_RATE_PER_MINUTE). At scale use a gateway/distributed limiter and periodically clean up evaluation accounts with a retention policy.
 4. Run `uv sync --locked` and `uv run python -m scripts.check_supabase`.
-5. Run `uv run uvicorn backend.app.main:app --reload --port 8000` and `uv run streamlit run frontend/app.py` in separate terminals. Register or sign in, then set a real delivery address and coordinates. City-centre approximation is available in the UI.
+5. Run `uv run uvicorn backend.app.main:app --reload --port 8000` and, inside the web directory, `npm.cmd ci` followed by `npm.cmd run dev` in separate terminals. Register or sign in, then set a real delivery address and coordinates. The Next.js app uses a city-centre ETA for new locations and preserves existing coordinates within a city. The optional Streamlit client exposes manual coordinates through `uv run streamlit run frontend/app.py` on port 8501.
 
 ### Optional LLM configuration
 
-The deterministic ordering planner is the default. It supports the supplied dataset, English and limited Hinglish commands. When configured, eligible food searches send the normalized request to the provider for structured filters. Keep personal details out of search text. Set these fields in the project .env and restart Streamlit:
+The deterministic ordering planner is the default. It supports the supplied dataset, English and limited Hinglish commands. When configured, eligible food searches send the normalized request to the provider for structured filters. Keep personal details out of search text. Set these fields in the project .env and restart FastAPI:
 
 ```env
 GENIE_URL=https://api.groq.com/openai/v1/chat/completions
@@ -47,8 +49,12 @@ The model can return validated search hints only. Cart mutations and checkout ar
 
 - Ask “Bhai 300 ke andar kuch teekha dikhao, moongfali nahi”. Choose a numbered dish or type “pehla”, review and approve separately. “Do kar do” edits a single-item cart. “Mera order kahan hai” checks tracking.
 - **My usual** uses the most recent non-cancelled order from your own history, matches available dishes against today's menu and offers one portion at current prices. It requires an empty cart. It does not copy prior quantities or place an order automatically.
-- **Voice order** appears outside checkout. On localhost or HTTPS, allow microphone access. Record a short request and choose Transcribe to submit audio to Groq Whisper (4 MB limit). Review and edit the text before sending. Use English or Roman Hinglish. Transcripts may need corrections. **Listen** reads the last response through the browser speech service, which can be device or provider dependent. Only use it where it is appropriate to read an address aloud.
-- Expand **Tool calls** for model/filter and MCP steps. Provider failures fall back to the local parser. For a quick check of your own configuration, use `uv run python -m scripts.check_genie`. It sends one synthetic food query to the configured chat endpoint, without making an order.
+- On localhost or HTTPS, tap the microphone and allow microphone access. Stop to send audio to Groq Whisper (30 seconds, 4 MB limit). Review and edit the text before sending. Use English or Roman Hinglish. Transcripts may need corrections. The speaker icon reads the last response through the browser speech service, which can be device or provider dependent. Only use it where it is appropriate to read an address aloud.
+- Expand **steps** for model/filter and MCP steps. Provider failures fall back to the local parser. For a quick check of your own configuration, use `uv run python -m scripts.check_genie`. It sends one synthetic food query to the configured chat endpoint, without making an order.
+
+### Web client
+
+Guest browsing reads catalogue data without creating a user. Sign in or create a test account to make changes. The demo requires EVAL_ENABLED=true. The food photos are illustrative AI-generated cuisine images, not photos from restaurants. Hearts save restaurants locally in the current browser. Search and filters also apply to the menu. The web service proxies requests to FastAPI via TWIGGY_API_URL, default http://127.0.0.1:8000. Keep all Supabase and Groq credentials on the API server. Sessions use an HttpOnly cookie. Sign in again after token expiry. The in-memory chat thread lasts up to 30 minutes of inactivity. Reloading resets the conversation. The database retains the cart and orders.
 
 ## MCP client
 
@@ -82,6 +88,12 @@ uv run --group demo python -m scripts.verify
 ```
 This starts an isolated database, runs integration tests, the actual Streamlit AppTest flow, 40 supplied intents through MCP, expiry and lifecycle checks, then shuts down. Test results use a local PostgreSQL instance running the actual schema and functions, with demo auth and PostgREST adapter. No production Supabase data is modified.
 
+### Next.js browser test
+
+Run the isolated demo above with GENIE_KEY empty. In web, run `npm.cmd ci`, `npm.cmd run build`, then `npm.cmd start`. In a separate web terminal run `npx.cmd playwright install chromium`, set `$env:TWIGGY_LOCAL_TEST="1"` in PowerShell and run `npm.cmd test`. This creates demo users and places and cancels a simulated order. Never point this check at a production API.
+
+The production build and Chromium smoke test passed on Linux. Covered guest browsing, saved restaurants, phone layout, search, menu, cart edits, agent steps, preview, approval, tracking and cancellation. Live Supabase, real microphone playback, live hosted inference and Windows were not exercised in this run.
+
 ### Measured baseline (2026-12-25)
 
 | Metric | Result |
@@ -91,7 +103,7 @@ This starts an isolated database, runs integration tests, the actual Streamlit A
 | Constraint violations observed | 0 |
 | Execution errors | 0 |
 | Mean tool calls | 2.975 |
-| Mean latency | 191.05 ms |
+| Mean latency | 178.075 ms |
 | Model inference cost | US$0 |
 | Pytest (integration and regression) | 12 passed |
 | Streamlit end-to-end test | passed |
@@ -105,7 +117,7 @@ Inspector regression: a pasted leading tab in the paneer request previously redu
 
 ## Deployment
 
-For an existing Supabase project, apply the above migrations and seed first. Dockerfile and compose.yaml are included for a two-process deployment using the same image. Use `docker compose up --build` after setting .env (local loopback port bindings). For a public host, run the API on the allocated port with HTTPS termination and configure MCP_PUBLIC_HOST to its public hostname(s), comma-separated, plus any private service host used by the frontend. Deploy Streamlit with API_BASE_URL pointing to the API URL. Set secrets through the platform's environment settings; copy only the optional LLM credentials into the web service. Never enable TWIGGY_LOCAL_DEMO in hosted mode. Configure access limits, monitor resource consumption and enable evaluation mode only for the challenge window. Container builds and hosted endpoints have not been verified here.
+For an existing Supabase project, apply the above migrations and seed first. Compose builds separate Python and Node images. Use the optional --profile legacy for Streamlit. Use `docker compose up --build` after setting .env (local loopback port bindings). For a public host, run the API on the allocated port with HTTPS termination and configure MCP_PUBLIC_HOST to its public hostname(s), comma-separated, plus any private service host used by the frontend. Deploy web/ with TWIGGY_API_URL pointing to the API origin. Put provider credentials only in API environment settings for the Next.js stack. Run one API worker for in-memory turns. The local MCP URL defaults to http://127.0.0.1:$PORT with a fallback to 8000. Override via GENIE_MCP_BASE if necessary. Never enable TWIGGY_LOCAL_DEMO in hosted mode. Configure access limits, monitor resource consumption and enable evaluation mode only for the challenge window. Container builds and hosted endpoints have not been verified here.
 
 ## Git
 
