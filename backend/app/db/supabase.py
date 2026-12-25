@@ -23,3 +23,12 @@ def get_admin_client() -> Client:
         settings.supabase_url,
         settings.supabase_service_role_key.get_secret_value(),
     )
+
+
+
+def create_user_client(access_token: str) -> Client:
+    client = create_auth_client()
+
+    client.postgrest.auth(access_token)
+
+    return client
