@@ -47,6 +47,7 @@ def score(case,state,reply,cart,trace):
 
 async def main():
     os.environ.pop('GENIE_KEY',None)
+    # Baseline run uses the deterministic agent without paid inference.
     rows=[]
     async with httpx.AsyncClient(trust_env=False,timeout=45) as http:
         for case in json.loads((DATA/'intents.json').read_text()):
@@ -58,9 +59,18 @@ async def main():
                 token=(await http.post(url+'/api/eval/token',json=p)).raise_for_status().json()['token']
                 async with connection(url,token) as session:
                     reply=await turn(session,state,case['text'],dict(p,default_budget=p['budget']),trace.append)
-                    ms=round(1000*(time.perf_counter()-started))
                     cart=await call(session,'view_cart')
-                ok,violations=score(case,state,reply,cart,trace)
+                    ok,violations=score(case,state,reply,cart,trace)
+                    # Verify no order exists before the independent approval turn.
+                    history=(await http.get(url+'/api/orders',headers={'Authorization':'Bearer '+token})).raise_for_status().json()
+                    if history:violations.append("premature order");ok=False
+                    if ok and state.get('preview'):
+                        amount=cart['total_amount']
+                        await turn(session,state,"yes",dict(p,default_budget=p['budget']),trace.append)
+                        order=await call(session,'track_order',order_id=state['order']) if state.get('order') else {}
+                        ok=order.get('total_amount')==amount and order.get('status') in ('PLACED','ACCEPTED','PREPARING')
+                        if not ok:violations.append("checkout failed")
+                    ms=round(1000*(time.perf_counter()-started))
                 row=dict(id=case['id'],success=ok,violations=violations,ms=ms,tools=trace,reply=reply)
             except Exception as e:
                 row=dict(id=case['id'],success=False,violations=[],ms=round(1000*(time.perf_counter()-started)),tools=trace,error=type(e).__name__)

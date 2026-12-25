@@ -1,0 +1,492 @@
+{
+  "summary": {
+    "n": 40,
+    "success": 35,
+    "violations": 0,
+    "errors": 0,
+    "mean_tools": 2.975,
+    "mean_ms": 462.325,
+    "model_cost_usd": 0
+  },
+  "rows": [
+    {
+      "id": 1,
+      "success": true,
+      "violations": [],
+      "ms": 395,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Mysore Masala Dosa (Regular) from Sweet Corner 85 · ₹272 · 20 min to Evaluation location, Bengaluru. Shall I place this order?"
+    },
+    {
+      "id": 2,
+      "success": true,
+      "violations": [],
+      "ms": 372,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Rava Upma (Combo) from Desi Kitchen 74 · ₹341 · 36 min to Evaluation location, Mumbai. Shall I place this order?"
+    },
+    {
+      "id": 3,
+      "success": true,
+      "violations": [],
+      "ms": 205,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "That dish conflicts with your allergy profile. Would you like a vegetarian alternative?"
+    },
+    {
+      "id": 4,
+      "success": true,
+      "violations": [],
+      "ms": 208,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "Which cuisine or flavour would you like?"
+    },
+    {
+      "id": 5,
+      "success": false,
+      "violations": [],
+      "ms": 259,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹400 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 6,
+      "success": true,
+      "violations": [],
+      "ms": 374,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹500 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 7,
+      "success": true,
+      "violations": [],
+      "ms": 469,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Idli Sambar (Combo) from Chaat Hub 1 · ₹343 · 50 min to Evaluation location, Bengaluru. Shall I place this order?"
+    },
+    {
+      "id": 8,
+      "success": true,
+      "violations": [],
+      "ms": 514,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "2 × Hyderabadi Chicken Biryani from Masala Cafe 68 · ₹462 · 42 min to Evaluation location, Mumbai. Shall I place this order?"
+    },
+    {
+      "id": 9,
+      "success": true,
+      "violations": [],
+      "ms": 494,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Paneer Butter Masala (Combo) from Dragon Express 9 · ₹341 · 32 min to Evaluation location, Delhi. Shall I place this order?"
+    },
+    {
+      "id": 10,
+      "success": true,
+      "violations": [],
+      "ms": 311,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹500 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 11,
+      "success": true,
+      "violations": [],
+      "ms": 230,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "Which dish should I change?"
+    },
+    {
+      "id": 12,
+      "success": true,
+      "violations": [],
+      "ms": 216,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "That dish conflicts with your allergy profile. Would you like a vegetarian alternative?"
+    },
+    {
+      "id": 13,
+      "success": true,
+      "violations": [],
+      "ms": 558,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Peanut Chikki (Special) from Biryani Express 31 · ₹124 · 32 min to Evaluation location, Bengaluru. Shall I place this order?"
+    },
+    {
+      "id": 14,
+      "success": true,
+      "violations": [],
+      "ms": 673,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Veg Manchurian (Regular) from Chaat Darbar 92 · ₹228 · 38 min to Evaluation location, Mumbai. Shall I place this order?"
+    },
+    {
+      "id": 15,
+      "success": false,
+      "violations": [],
+      "ms": 532,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹500 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 16,
+      "success": true,
+      "violations": [],
+      "ms": 906,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Quinoa Salad (Regular) from Biryani Hub 70 · ₹405 · 36 min to Evaluation location, Hyderabad. Shall I place this order?"
+    },
+    {
+      "id": 17,
+      "success": true,
+      "violations": [],
+      "ms": 422,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹500 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 18,
+      "success": true,
+      "violations": [],
+      "ms": 361,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "Which dish should I change?"
+    },
+    {
+      "id": 19,
+      "success": true,
+      "violations": [],
+      "ms": 298,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "That dish conflicts with your allergy profile. Would you like a vegetarian alternative?"
+    },
+    {
+      "id": 20,
+      "success": false,
+      "violations": [],
+      "ms": 399,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹150 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 21,
+      "success": true,
+      "violations": [],
+      "ms": 766,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Vada Pav from Dosa Cafe 21 · ₹92 · 28 min to Evaluation location, Delhi. Shall I place this order?"
+    },
+    {
+      "id": 22,
+      "success": true,
+      "violations": [],
+      "ms": 715,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "2 × Hyderabadi Chicken Biryani from Tiffin Express 76 · ₹456 · 30 min to Evaluation location, Hyderabad. Shall I place this order?"
+    },
+    {
+      "id": 23,
+      "success": true,
+      "violations": [],
+      "ms": 794,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Rasmalai (Large) from Coastal Point 47 · ₹151 · 50 min to Evaluation location, Pune. Shall I place this order?"
+    },
+    {
+      "id": 24,
+      "success": true,
+      "violations": [],
+      "ms": 305,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹500 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 25,
+      "success": true,
+      "violations": [],
+      "ms": 315,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "Which dish should I change?"
+    },
+    {
+      "id": 26,
+      "success": true,
+      "violations": [],
+      "ms": 433,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "That dish conflicts with your allergy profile. Would you like a vegetarian alternative?"
+    },
+    {
+      "id": 27,
+      "success": true,
+      "violations": [],
+      "ms": 669,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Gulab Jamun (Combo) from Sweet Co 111 · ₹100 · 48 min to Evaluation location, Delhi. Shall I place this order?"
+    },
+    {
+      "id": 28,
+      "success": true,
+      "violations": [],
+      "ms": 812,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Sprouts Chaat (Special) from Biryani Hub 70 · ₹270 · 34 min to Evaluation location, Hyderabad. Shall I place this order?"
+    },
+    {
+      "id": 29,
+      "success": false,
+      "violations": [],
+      "ms": 516,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹500 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 30,
+      "success": true,
+      "violations": [],
+      "ms": 480,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Medu Vada (Special) from Masala Junction 18 · ₹409 · 45 min to Evaluation location, Chennai. Shall I place this order?"
+    },
+    {
+      "id": 31,
+      "success": true,
+      "violations": [],
+      "ms": 387,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹500 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 32,
+      "success": true,
+      "violations": [],
+      "ms": 294,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "Which dish should I change?"
+    },
+    {
+      "id": 33,
+      "success": true,
+      "violations": [],
+      "ms": 279,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "That dish conflicts with your allergy profile. Would you like a vegetarian alternative?"
+    },
+    {
+      "id": 34,
+      "success": false,
+      "violations": [],
+      "ms": 378,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹150 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 35,
+      "success": true,
+      "violations": [],
+      "ms": 620,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Jeera Rice from Masala Kitchen 17 · ₹286 · 33 min to Evaluation location, Pune. Shall I place this order?"
+    },
+    {
+      "id": 36,
+      "success": true,
+      "violations": [],
+      "ms": 626,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "2 × Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 · ₹456 · 38 min to Evaluation location, Chennai. Shall I place this order?"
+    },
+    {
+      "id": 37,
+      "success": true,
+      "violations": [],
+      "ms": 697,
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "reply": "1 × Rasmalai (Large) from Biryani Express 31 · ₹124 · 37 min to Evaluation location, Bengaluru. Shall I place this order?"
+    },
+    {
+      "id": 38,
+      "success": true,
+      "violations": [],
+      "ms": 525,
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "reply": "No match within your filters and ₹500 total. Would you like a different dish or quantity?"
+    },
+    {
+      "id": 39,
+      "success": true,
+      "violations": [],
+      "ms": 290,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "Which dish should I change?"
+    },
+    {
+      "id": 40,
+      "success": true,
+      "violations": [],
+      "ms": 396,
+      "tools": [
+        "view_cart"
+      ],
+      "reply": "That dish conflicts with your allergy profile. Would you like a vegetarian alternative?"
+    }
+  ]
+}

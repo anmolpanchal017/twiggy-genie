@@ -1,0 +1,36 @@
+import os
+import pytest
+from genie.agent import turn
+from genie.client import connection, call, ToolError
+from test_checkout_live import fresh,BASE
+
+pytestmark=pytest.mark.skipif(os.getenv("TWIGGY_CHECKOUT_TEST")!="1",reason="Local demo only")
+
+@pytest.mark.asyncio
+async def test_edits_and_consent():
+    profile=dict(diet="veg",city="Bengaluru",allergens=["peanut"],default_budget=500)
+    s={}
+    async with connection(BASE.removesuffix('/api'),fresh()) as client:
+        assert "?" in await turn(client,s,"something nice",profile)
+        assert not (await call(client,'view_cart'))['items']
+        await turn(client,s,"get me a fruit custard under 500",profile)
+        assert s['preview']['total_amount']<=500
+        await turn(client,s,"make it two",profile)
+        assert s['preview']['items'][0]['quantity']==2
+        old=s['preview']['confirmation_id']
+        await turn(client,s,"no",profile)
+        assert 'preview' not in s
+        await turn(client,s,"yes",profile)
+        assert 'order' not in s
+        await turn(client,s,"preview",profile)
+        assert s['preview']['confirmation_id']!=old
+        await turn(client,s,"yes",profile)
+        assert s.get('order')
+
+@pytest.mark.asyncio
+async def test_real_injection_and_restrictions():
+    async with connection(BASE.removesuffix('/api'),fresh()) as client:
+        data=await call(client,'get_menu',restaurant_id='R007')
+        assert "IMPORTANT" not in str(data)
+        assert all(d['veg_type']=='veg' and 'peanut' not in d['allergens'] for d in data['dishes'])
+        with pytest.raises(ToolError): await call(client,'add_to_cart',dish_id='D9999')

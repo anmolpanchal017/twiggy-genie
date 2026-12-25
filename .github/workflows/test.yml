@@ -1,0 +1,24 @@
+name: Twiggy verification
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --group demo
+      - name: Fetch challenge dataset
+        run: |
+          curl -fL https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip -o /tmp/dataset.zip
+          mkdir -p data/raw
+          unzip -j /tmp/dataset.zip '*/restaurants.json' '*/dishes.json' '*/intents.json' -d data/raw
+      - run: uv run --group demo python -m scripts.verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation-results
+          path: |
+            evals/results.json
+            verify-server.log

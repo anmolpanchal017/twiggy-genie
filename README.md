@@ -1,0 +1,99 @@
+# Twiggy Genie
+
+An authenticated AI-agent food ordering project for India AI Open. FastAPI, Streamlit, PostgreSQL (Supabase), Python 3.12 and the official MCP SDK. The REST API and the remote MCP server share the commerce service and transactional SQL functions.
+
+## Start here — local demo without credentials
+
+Extract the delivered ZIP and open the `twiggy-genie` directory in VS Code. Keep the hidden `.git` folder; it preserves your original commits and the subsequent implementation history. Python 3.12 and uv are required. The ZIP includes the original dataset under `data/raw` (ignored by Git). Local demonstration uses a disposable PostgreSQL instance via pgserver. It uses in-memory demo auth sessions, not Supabase Auth; accounts and orders reset on restart. It binds to loopback only. Tested on Linux with Python 3.12; Windows package/runtime behavior may differ. Use the hosted Supabase path if pgserver cannot start.
+
+Terminal 1:
+```
+uv sync --locked --group demo
+uv run --group demo python -m scripts.demo
+```
+
+Terminal 2:
+```
+uv run streamlit run frontend/app.py
+```
+
+Open http://localhost:8501 and choose **Try the demo**. Set city, diet, allergies and budget. Try "fruit custard under 300", "make it two", then review the cart and confirm. Tracking simulates delivery in three minutes. Use http://localhost:8000/docs for Swagger.
+
+## Use your existing Supabase project (recommended for submission)
+
+1. In Supabase SQL Editor, apply migrations **009, 010 and 011** in order if you already ran 001–008. For a fresh database run all eleven in order, then `uv run python -m scripts.seed_catalog`. Never rerun already executed create-table migrations.
+2. Copy .env.example to .env and supply your own SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY. Do not commit these. Enable the Email provider. The publishable/anon key supports user sign-in; the secret/service_role key stays on the API side.
+3. Set EVAL_ENABLED=true for the evaluator and false for normal production. Evaluation users are freshly generated, confirmed, with synthetic delivery coordinates at the city centre. The endpoint has a per-IP in-memory limit (60/minute, configurable through EVAL_RATE_PER_MINUTE). At scale use a gateway/distributed limiter and periodically clean up evaluation accounts with a retention policy.
+4. Run `uv sync --locked` and `uv run python -m scripts.check_supabase`.
+5. Run `uv run uvicorn backend.app.main:app --reload --port 8000` and `uv run streamlit run frontend/app.py` in separate terminals. Register or sign in, then set a real delivery address and coordinates. City-centre approximation is available in the UI.
+
+### Optional LLM configuration
+
+The deterministic ordering planner is the default. It supports the supplied dataset, English and limited Hinglish commands. For unfamiliar natural-language phrasing, configure an OpenAI-compatible model with tool calling in .env:
+
+```env
+GENIE_URL=https://YOUR_PROVIDER/v1/chat/completions
+GENIE_MODEL=YOUR_TOOL_CALLING_MODEL
+GENIE_KEY=YOUR_API_KEY
+```
+
+The model can return validated search hints only. Cart mutations and checkout are controlled by the planner and database, with explicit user turns. The local evaluation intentionally disables paid inference. No live LLM calls were verified. Do not use an untrusted endpoint or expose credentials to the browser.
+
+## MCP client
+
+`POST /api/eval/token` with no bearer header:
+
+```json
+{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}
+```
+
+Returns `{"token":"..."}`. This token is a bearer credential for `/mcp` and REST. In hosted mode the credential is a Supabase access JWT. Use a Streamable HTTP MCP client (e.g. MCP Inspector or the official SDK) at `http://127.0.0.1:8000/mcp` with Authorization: Bearer TOKEN. The eight tools have typed inputs/outputs. The tests use an actual official SDK client over HTTP.
+
+| Tool | Key arguments |
+|---|---|
+| search_restaurants | query, cuisine, max_price, min_rating, max_eta, min_spice, max_spice, veg_only, exclude, limit |
+| get_menu | restaurant_id plus optional price/ETA/diet filters |
+| add_to_cart | dish_id, quantity, action: add/update/remove/clear/swap; replace_id for swap |
+| view_cart | none |
+| preview_order | none |
+| place_order | confirmation_id, confirmed=true AFTER explicit approval |
+| track_order | order_id |
+| cancel_order | order_id, reason |
+
+For totals above ₹2,000 the first placement returns EXTRA_CONFIRMATION_REQUIRED with extra_challenge_id. Present the total again and wait for a separate yes. Then call with both original confirmation_id and returned extra_challenge_id, confirmed=true and extra_confirmed=true. Never retry automatically. A missing confirmation, expiry, cart modification, other-user ID, changed prices or profile invalidates checkout. External clients assert consent; they must honor the conversation-level protocol. The Genie web interface gates placement on separate user turns in code.
+
+## Testing
+
+Stop any running local API before executing:
+```
+uv sync --locked --group demo
+uv run --group demo python -m scripts.verify
+```
+This starts an isolated database, runs integration tests, the actual Streamlit AppTest flow, 40 supplied intents through MCP, expiry and lifecycle checks, then shuts down. Test results use a local PostgreSQL instance running the actual schema and functions, with demo auth and PostgREST adapter. No production Supabase data is modified.
+
+### Measured baseline (2026-12-25)
+
+| Metric | Result |
+|---|---:|
+| Original sample intents | 40 |
+| Successful | 35 (87.5%) |
+| Constraint violations observed | 0 |
+| Execution errors | 0 |
+| Mean tool calls | 2.975 |
+| Mean latency | 462.325 ms |
+| Model inference cost | US$0 |
+| Integration tests | 6 passed |
+| Streamlit end-to-end test | passed |
+| SQL expiry, role privileges, lifecycle & late cancellation | passed |
+
+Eval latency covers user provisioning plus conversation and checkout where applicable; tool count covers agent calls and excludes evaluator-only observation queries. The scorer checks catalogue data, user profile, cart, preview and absence of premature orders, then supplies a separate yes for successful purchasable tasks. Full results in `evals/results.json`. Cost excludes hardware/network costs. These are local measurements, not a claim of accuracy against hidden tests or a hosted model.
+
+Failures: ID 5 asks for ten paneer biryanis with ₹400 budget (also no open matching paneer biryani in Pune). The agent safely refuses to exceed the budget; the scorer expects extra approval, which cannot be demonstrated by this case. The separate ₹2,108 integration test proves the two-stage approval. IDs 15, 20, 29, 34 have no selected dish under the stated/default total; agent asks whether to change food or quantity. ID 6 names a nonexistent restaurant in the given city. The agent declines; a separate test reads R007 containing an injected description and verifies that descriptions are omitted.
+
+## Deployment
+
+For an existing Supabase project, apply the above migrations and seed first. Dockerfile and compose.yaml are included for a two-process deployment using the same image. Use `docker compose up --build` after setting .env (local loopback port bindings). For a public host, run the API on the allocated port with HTTPS termination and configure MCP_PUBLIC_HOST to its public hostname(s), comma-separated, plus any private service host used by the frontend. Deploy Streamlit with API_BASE_URL pointing to the API URL. Set secrets through the platform's environment settings; copy only the optional LLM credentials into the web service. Never enable TWIGGY_LOCAL_DEMO in hosted mode. Configure access limits, monitor resource consumption and enable evaluation mode only for the challenge window. Container builds and hosted endpoints have not been verified here.
+
+## Git
+
+This delivery retains original Git history plus incremental feature commits. No GitHub account was connected, no remote configured or pushed. Create an empty public repository on your intended account after the brief unlocks when ready to submit. Before pushing, run git status, git log --oneline and git ls-files to confirm only intended files are tracked. The dataset is included in the private ZIP but excluded from the repo; when publishing, obtain it from the challenge's official download. See ARCHITECTURE.md for design and limitations.
