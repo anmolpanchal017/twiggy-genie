@@ -1,8 +1,10 @@
 services:
   api:
     build: .
-    # Keep provider credentials on the web service only.
     environment:
+      GENIE_URL: ${GENIE_URL:-}
+      GENIE_KEY: ${GENIE_KEY:-}
+      GENIE_MODEL: ${GENIE_MODEL:-}
       SUPABASE_URL: ${SUPABASE_URL:?Set SUPABASE_URL}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?Set SUPABASE_ANON_KEY}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Set SUPABASE_SERVICE_ROLE_KEY}
@@ -17,6 +19,16 @@ services:
       timeout: 5s
       retries: 5
   web:
+    build: ./web
+    environment:
+      TWIGGY_API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+  streamlit:
+    profiles: ["legacy"]
     build: .
     environment:
       API_BASE_URL: http://api:8000

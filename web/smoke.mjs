@@ -73,6 +73,22 @@ try {
   await page.locator("dialog .step").waitFor();
   await page.locator("dialog .step button").first().click();
   await page.locator("dialog .empty").waitFor();
+  const mobile = await browser.newPage({
+    viewport: { width: 375, height: 812 },
+  });
+  await mobile.goto("http://127.0.0.1:3000");
+  await mobile.locator("article").first().waitFor();
+  await mobile.locator(".hero input").fill("Show paneer under 300");
+  await mobile.locator(".send").click();
+  await mobile.getByText("Try demo", { exact: true }).click();
+  await mobile.getByText("Start demo", { exact: true }).click();
+  await mobile.locator("dialog .order").first().waitFor();
+  assert(
+    await mobile
+      .locator("dialog")
+      .evaluate((d) => d.scrollWidth <= d.clientWidth),
+  );
+  await mobile.close();
   console.log(
     "PASS guest, mobile, menu, demo, MCP chat, preview, approve, tracking, cancellation, orders",
   );

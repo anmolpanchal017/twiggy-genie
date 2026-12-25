@@ -412,7 +412,7 @@ export default function Page() {
   }
   function ask(msg) {
     const prompt = msg?.trim();
-    if (!prompt || busy) return;
+    if (!prompt || busy || recording) return;
     requireUser(() =>
       run(async () => {
         M("Ask Genie");
@@ -439,7 +439,11 @@ export default function Page() {
           for (const part of parts) {
             if (!part) continue;
             const event = JSON.parse(part);
-            if (event.error) throw Error(event.error);
+            if (event.error) {
+              reply = event.error;
+              update();
+              return;
+            }
             if (event.tool) tools.push(event.tool);
             if (event.chunk) reply += event.chunk;
             if (event.done) {
@@ -491,7 +495,7 @@ export default function Page() {
           <Sparkles size={21} />
           <input
             aria-label="Ask Genie"
-            placeholder="Ask Genie for food, a budget or a craving…"
+            placeholder="What would you like to eat?"
             value={text}
             maxLength={600}
             onChange={(e) => F(e.target.value)}
@@ -507,7 +511,7 @@ export default function Page() {
           <button
             className="send"
             aria-label="Send to Genie"
-            disabled={busy}
+            disabled={busy || recording}
             onClick={() => {
               if (!text.trim()) show("Ask Genie");
             }}
@@ -1138,7 +1142,7 @@ export default function Page() {
                     className="link"
                     onClick={() =>
                       run(async () => {
-                        await api("auth/logout", "POST").catch(() => {});
+                        await api("auth/logout", "POST");
                         location.reload();
                       })
                     }
