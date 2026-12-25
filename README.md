@@ -2,6 +2,10 @@
 
 An authenticated AI-agent food ordering project for India AI Open. FastAPI, Streamlit, PostgreSQL (Supabase), Python 3.12 and the official MCP SDK. The REST API and the remote MCP server share the commerce service and transactional SQL functions.
 
+## Upgrade from commit a1b2819 on Windows
+
+Stop both servers with Ctrl+C. Extract the new ZIP separately. From your existing clean repository, run `git pull --ff-only "C:\path\to\extracted\twiggy-genie" main` with the real extracted folder. This reads local Git objects, preserves ignored .env and .venv, and contacts no GitHub account. Run `uv sync --locked`, then start the two servers below. No database migrations were added in this upgrade. Alternatively use the fresh extraction with a private local copy of your .env. Keep old files until verified.
+
 ## Start here — local demo without credentials
 
 Extract the delivered ZIP and open the `twiggy-genie` directory in VS Code. Keep the hidden `.git` folder; it preserves your original commits and the subsequent implementation history. Python 3.12 and uv are required. The ZIP includes the original dataset under `data/raw` (ignored by Git). Local demonstration uses a disposable PostgreSQL instance via pgserver. It uses in-memory demo auth sessions, not Supabase Auth; accounts and orders reset on restart. It binds to loopback only. Tested on Linux with Python 3.12; Windows package/runtime behavior may differ. Use the hosted Supabase path if pgserver cannot start.
@@ -29,15 +33,22 @@ Open http://localhost:8501 and choose **Try the demo**. Set city, diet, allergie
 
 ### Optional LLM configuration
 
-The deterministic ordering planner is the default. It supports the supplied dataset, English and limited Hinglish commands. For unfamiliar natural-language phrasing, configure an OpenAI-compatible model with tool calling in .env:
+The deterministic ordering planner is the default. It supports the supplied dataset, English and limited Hinglish commands. When configured, eligible food searches send the normalized request to the provider for structured filters. Keep personal details out of search text. Set these fields in the project .env and restart Streamlit:
 
 ```env
-GENIE_URL=https://YOUR_PROVIDER/v1/chat/completions
-GENIE_MODEL=YOUR_TOOL_CALLING_MODEL
+GENIE_URL=https://api.groq.com/openai/v1/chat/completions
+GENIE_MODEL=openai/gpt-oss-20b
 GENIE_KEY=YOUR_API_KEY
 ```
 
 The model can return validated search hints only. Cart mutations and checkout are controlled by the planner and database, with explicit user turns. The local evaluation intentionally disables paid inference. No live LLM calls were verified. Do not use an untrusted endpoint or expose credentials to the browser.
+
+### Try the upgraded chat
+
+- Ask “Bhai 300 ke andar kuch teekha dikhao, moongfali nahi”. Choose a numbered dish or type “pehla”, review and approve separately. “Do kar do” edits a single-item cart. “Mera order kahan hai” checks tracking.
+- **My usual** uses the most recent non-cancelled order from your own history, matches available dishes against today's menu and offers one portion at current prices. It requires an empty cart. It does not copy prior quantities or place an order automatically.
+- **Voice order** appears outside checkout. On localhost or HTTPS, allow microphone access. Record a short request and choose Transcribe to submit audio to Groq Whisper (4 MB limit). Review and edit the text before sending. Use English or Roman Hinglish. Transcripts may need corrections. **Listen** reads the last response through the browser speech service, which can be device or provider dependent. Only use it where it is appropriate to read an address aloud.
+- Expand **Tool calls** for model/filter and MCP steps. Provider failures fall back to the local parser. For a quick check of your own configuration, use `uv run python -m scripts.check_genie`. It sends one synthetic food query to the configured chat endpoint, without making an order.
 
 ## MCP client
 
@@ -80,9 +91,9 @@ This starts an isolated database, runs integration tests, the actual Streamlit A
 | Constraint violations observed | 0 |
 | Execution errors | 0 |
 | Mean tool calls | 2.975 |
-| Mean latency | 435.575 ms |
+| Mean latency | 457.05 ms |
 | Model inference cost | US$0 |
-| Integration tests | 6 passed |
+| Pytest (integration and regression) | 11 passed |
 | Streamlit end-to-end test | passed |
 | SQL expiry, role privileges, lifecycle & late cancellation | passed |
 
