@@ -124,7 +124,24 @@ async def chat(body: Message, user=Depends(get_current_user)):
                     "preview": bool(state.get("preview")),
                     "extra": bool(state.get("challenge")),
                     "order": state.get("order"),
-                    "choices": [d["name"] for d, _ in state.get("choices", [])],
+                    "choices": [
+                        dict(d, quantity=limits.get("quantity", 1))
+                        for d, limits in state.get("choices", [])
+                    ],
+                    "summary": {
+                        k: v
+                        for k, v in (state.get("preview") or {}).items()
+                        if k
+                        in {
+                            "items",
+                            "total_amount",
+                            "expires_at",
+                            "eta_minutes",
+                            "restaurant_name",
+                            "delivery_address",
+                            "cart_version",
+                        }
+                    },
                 }
             )
             threads[key] = (time.monotonic(), state)
@@ -171,3 +188,31 @@ async def voice(request: Request, user=Depends(get_current_user)):
         raise HTTPException(
             502, "Could not transcribe this recording. Try typing instead."
         )
+
+
+@router.get("/orders/{order_id}/events")
+async def events(order_id: UUID, user=Depends(get_current_user)):
+    """Owner-scoped order stream. Reuse the normal lifecycle and authorization checks."""
+    from backend.app.api.routes.tracking import progress
+
+    initial = await run_in_threadpool(progress, user, order_id)
+
+    async def changes():
+        current = initial
+        previous = None
+        for _ in range(45):
+            if current.status != previous:
+                yield f"data: {current.model_dump_json()}\n\n"
+                previous = current.status
+            else:
+                yield ": heartbeat\n\n"
+            if current.status in ("CANCELLED", "DELIVERED"):
+                return
+            await asyncio.sleep(5)
+            current = await run_in_threadpool(progress, user, order_id)
+
+    return StreamingResponse(
+        changes(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
+    )

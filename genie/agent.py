@@ -279,9 +279,10 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                     or limits.get("empty_only")
                 ):
                     return "Your cart changed. Review it before adding another item?"
-                if cart["total_amount"] + d["price"] > limits["cap"]:
+                qty = limits.get("quantity", 1)
+                if cart["total_amount"] + qty * d["price"] > limits["cap"]:
                     return "That exceeds your budget. Try another option?"
-                await tool("add_to_cart", dish_id=d["id"], quantity=1, action="add")
+                await tool("add_to_cart", dish_id=d["id"], quantity=qty, action="add")
                 state.update(limits=limits, spice=d["spice_level"], result="preview")
                 return await preview()
         change = re.search(
@@ -371,7 +372,8 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             return "Your cart contains an allergen you want to avoid. Remove or replace that dish first?"
         eta = re.search(r"(\d+)\s*min", q)
         qty = re.search(
-            r"\b(?:for |order |get me |^)(\d+|one|two|three|four|do|teen)\b", q
+            r"\b(?:for |order |get me |^)(\d+|one|two|three|four|do|teen)\b(?!\s*(?:min|rupees|rs|rupaye|₹))",
+            q,
         )
         n = count(qty[1]) if qty else 1
         if swap:
@@ -487,6 +489,13 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             r"^(show|find|suggest|list|recommend|search)|\b(dikhao|batao|suggest karo)\b",
             q,
         ):
+            # Group repeated sizes/variants so the first suggestions feel distinct.
+            unique = {}
+            for option in options:
+                unique.setdefault(option["name"].split(" (")[0], option)
+            options = list(unique.values()) + [
+                d for d in options if d not in unique.values()
+            ]
             state["choices"] = [
                 (
                     d,
@@ -496,6 +505,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                         eta=args.get("max_eta"),
                         veg=args.get("veg_only"),
                         empty_only=not items,
+                        quantity=n,
                     ),
                 )
                 for d in options[:3]
