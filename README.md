@@ -4,7 +4,17 @@ An authenticated AI-agent food ordering project for India AI Open. Next.js, Reac
 
 ## Upgrade on Windows from the previous local builds
 
-Stop both servers with Ctrl+C. Extract the new ZIP separately. From your existing clean repository, run `git pull --ff-only "C:\path\to\extracted\twiggy-genie" main` with the real extracted folder. This reads local Git objects, preserves ignored .env and .venv, and contacts no GitHub account. Run `uv sync --locked`, then start the two servers below. No database migrations were added in this upgrade. Alternatively use the fresh extraction with a private local copy of your .env. Keep old files until verified.
+For the 42-commit web version at `82d1be6`, stop both servers and use the local update bundle in the existing repository. Adjust the download path if needed.
+
+```powershell
+git status --short
+git bundle verify "D:\Downloads\Twiggy-V4.bundle"
+git pull --ff-only "D:\Downloads\Twiggy-V4.bundle" main
+```
+
+Run `npm.cmd ci` inside `web` to install the updated dependencies. No new SQL migration is needed.
+
+**ZIP alternative**. Stop both servers with Ctrl+C. Extract the new ZIP separately. From your existing clean repository, run `git pull --ff-only "C:\path\to\extracted\twiggy-genie" main` with the real extracted folder. This reads local Git objects, preserves ignored .env and .venv, and contacts no GitHub account. Run `uv sync --locked`, then start the two servers below. No database migrations were added in this upgrade. Alternatively use the fresh extraction with a private local copy of your .env. Keep old files until verified.
 
 ## Start here — local demo without credentials
 
@@ -54,6 +64,8 @@ The model can return validated search hints only. Cart mutations and checkout ar
 
 ### Web client
 
+Restaurant cards use illustrative photos selected from matching dishes. Open a restaurant to search within its filtered menu and sort by price or delivery time. Genie suggestions show dish details. Try “show fruit custard for two under 500” followed by “pehla”. Check the quantities and address on the timed receipt before approval. Active orders display a live timeline. Dismissing a completed or cancelled order leaves its history intact.
+
 Guest browsing reads catalogue data without creating a user. Sign in or create a test account to make changes. The demo requires EVAL_ENABLED=true. The food photos are illustrative AI-generated cuisine images, not photos from restaurants. Hearts save restaurants locally in the current browser. Search and filters also apply to the menu. The web service proxies requests to FastAPI via TWIGGY_API_URL, default http://127.0.0.1:8000. Keep all Supabase and Groq credentials on the API server. Sessions use an HttpOnly cookie. Sign in again after token expiry. The in-memory chat thread lasts up to 30 minutes of inactivity. Reloading resets the conversation. The database retains the cart and orders.
 
 ## MCP client
@@ -94,7 +106,7 @@ Run the isolated demo above with GENIE_KEY empty. In web, run `npm.cmd ci`, `npm
 
 The production build and Chromium smoke test passed on Linux. Covered guest browsing, saved restaurants, phone layout, search, menu, cart edits, agent steps, preview, approval, tracking and cancellation. Live Supabase, real microphone playback, live hosted inference and Windows were not exercised in this run.
 
-### Measured baseline (2026-12-25)
+### V4 local regression results
 
 | Metric | Result |
 |---|---:|
@@ -103,9 +115,9 @@ The production build and Chromium smoke test passed on Linux. Covered guest brow
 | Constraint violations observed | 0 |
 | Execution errors | 0 |
 | Mean tool calls | 2.975 |
-| Mean latency | 178.075 ms |
+| Mean latency | 166.75 ms |
 | Model inference cost | US$0 |
-| Pytest (integration and regression) | 12 passed |
+| Pytest (integration and regression) | 14 passed |
 | Streamlit end-to-end test | passed |
 | SQL expiry, role privileges, lifecycle & late cancellation | passed |
 
