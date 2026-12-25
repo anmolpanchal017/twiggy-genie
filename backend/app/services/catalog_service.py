@@ -1,5 +1,6 @@
 
 from fastapi import HTTPException
+from backend.app.db.supabase import get_admin_client
 
 from backend.app.api.dependencies import AuthenticatedUser
 
@@ -109,7 +110,7 @@ def filter_dishes(
 
 
 def search_restaurants(
-    user: AuthenticatedUser,
+    user: AuthenticatedUser | None,
     query: str | None = None,
     cuisine: str | None = None,
     max_price: int | None = None,
@@ -118,9 +119,10 @@ def search_restaurants(
     min_spice: int | None = None,
     max_spice=None, veg_only=False, exclude=None,
     limit: int = 20,
+    guest=None,
 ):
 
-    profile = get_profile(user)
+    profile = get_profile(user) if user else guest
 
     require_location(profile)
 
@@ -130,7 +132,7 @@ def search_restaurants(
         else profile.default_budget,
     )
 
-    client = create_user_client(user.access_token)
+    client = create_user_client(user.access_token) if user else get_admin_client()
 
     restaurants = (
         client.table("restaurants")
@@ -245,20 +247,21 @@ def search_restaurants(
 
 
 def get_menu(
-    user: AuthenticatedUser,
+    user: AuthenticatedUser | None,
     restaurant_id: str,
     query: str | None = None,
     max_price: int | None = None,
     max_eta: int | None = None,
+    guest=None,
     min_spice: int | None = None,
     max_spice=None, veg_only=False, exclude=None,
 ):
 
-    profile = get_profile(user)
+    profile = get_profile(user) if user else guest
 
     require_location(profile)
 
-    client = create_user_client(user.access_token)
+    client = create_user_client(user.access_token) if user else get_admin_client()
 
     restaurants = (
         client.table("restaurants")

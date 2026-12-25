@@ -26,6 +26,8 @@ app = FastAPI(
 )
 
 
+from backend.app.api.routes.web import router as web_router
+app.include_router(web_router)
 app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(evaluation_router)
