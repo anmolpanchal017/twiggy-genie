@@ -1,7 +1,7 @@
 [project]
 name = "twiggy-genie"
 version = "0.1.0"
-description = "Add your description here"
+description = "Authenticated MCP food ordering and Genie assistant"
 readme = "README.md"
 authors = [
     { name = "Anmol Panchal", email = "anmolpanchal1702@gmail.com" }
