@@ -48,3 +48,27 @@ async def test_quantity_survives_choice():
         assert state["preview"]["items"][0]["quantity"] == 2
         assert state["preview"]["total_amount"] <= 500
         assert "order" not in state
+
+
+@pytest.mark.asyncio
+async def test_shortlist_comparison_never_orders():
+    profile = dict(diet="veg", city="Bengaluru", allergens=["peanut"], default_budget=500)
+    state = {}
+    async with connection(BASE.removesuffix("/api"), fresh()) as client:
+        await turn(client, state, "show spicy food under 300", profile)
+        original = list(state["choices"])
+        assert len(original) > 1
+        for query, key, value in [
+            ("inmein se sabse jaldi kaunsa aayega?", "eta_minutes", "{} min"),
+            ("sabse sasta", "price", "₹{}"),
+            ("least spicy", "spice_level", "spice {}/5"),
+        ]:
+            reply = await turn(client, state, query, profile)
+            assert value.format(min(d[key] for d, _ in original)) in reply
+            assert state["choices"] == original
+        await turn(client, state, "9", profile)
+        assert state["choices"] == original
+        assert not (await call(client, "view_cart"))["items"]
+        await turn(client, state, "dusra", profile)
+        assert state["preview"]["items"][0]["dish_id"] == original[1][0]["id"]
+        assert "order" not in state

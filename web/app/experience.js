@@ -276,7 +276,8 @@ export function Choice({ dish, index, select }) {
       <img src={dishPhoto(dish.name)} alt="" />
       <div className="grow">
         <b>
-          {index + 1}. {dish.name}
+          {index + 1}. {dish.quantity > 1 && `${dish.quantity} × `}
+          {dish.name}
         </b>
         <p>
           ₹{dish.price * dish.quantity} · {dish.eta_minutes} min · Spice{" "}

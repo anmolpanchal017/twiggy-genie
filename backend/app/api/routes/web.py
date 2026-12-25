@@ -115,12 +115,13 @@ async def chat(body: Message, user=Depends(get_current_user)):
             )
             async with connection(base, user.access_token) as session:
                 reply = await turn(session, state, body.text, profile, emit)
-            for word in reply.split(" "):
+            for word in state.get("card_intro", reply).split(" "):
                 queue.put_nowait({"chunk": word + " "})
                 await asyncio.sleep(0.012)
             queue.put_nowait(
                 {
                     "done": True,
+                    "spoken": reply if state.get("card_intro") else None,
                     "preview": bool(state.get("preview")),
                     "extra": bool(state.get("challenge")),
                     "order": state.get("order"),

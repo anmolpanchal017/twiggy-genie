@@ -103,6 +103,14 @@ try {
   );
   if (process.env.SHOTS)
     await mobile.screenshot({ path: process.env.SHOTS + "/mobilechat.png" });
+  assert.doesNotMatch(
+    await mobile.locator(".reply").last().innerText(),
+    /Paneer/i,
+  );
+  await mobile.getByRole("button", { name: "Fastest", exact: true }).click();
+  await mobile.getByText(/the fastest/).waitFor();
+  await mobile.locator(".option").first().click();
+  await mobile.getByText("Yes, place order").waitFor();
   await mobile.close();
   console.log(
     "PASS guest, mobile, menu, demo, MCP chat, preview, approve, tracking, cancellation, orders",

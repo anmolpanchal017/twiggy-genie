@@ -1418,3 +1418,23 @@ aside {
     animation: none;
   }
 }
+.compare {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.compare button {
+  border-radius: 24px;
+  padding: 8px 12px;
+  border: 1px solid #c6dfd0;
+  color: #125e44;
+  background: #f1f8f2;
+  font-size: 13px;
+  font-weight: 600;
+}
+.compare button:hover,
+.compare button:focus-visible {
+  background: #125e44;
+  color: white;
+}

@@ -137,6 +137,45 @@ def options_text(options):
     )
 
 
+def compare_choices(q, choices):
+    """Compare the displayed shortlist without changing its numbering or cart."""
+    q = re.sub(r"^(?:inmein se|inme se|which one is|which is) ", "", q)
+    metrics = (
+        (
+            r"(the )?(fastest|quickest|sabse jaldi)( kaunsa)?( aayega| milega)?",
+            "eta_minutes",
+            "fastest",
+            "{} min",
+        ),
+        (
+            r"(the )?(cheapest|lowest price|sabse sasta)( kaunsa hai)?",
+            "price",
+            "cheapest",
+            "₹{}",
+        ),
+        (
+            r"(the )?(least spicy|mildest|sabse kam teekha)( kaunsa hai)?",
+            "spice_level",
+            "mildest",
+            "spice {}/5",
+        ),
+    )
+    for pattern, field, label, unit in metrics:
+        if re.fullmatch(pattern, q):
+            values = [
+                d[field] * (limits.get("quantity", 1) if field == "price" else 1)
+                for d, limits in choices
+            ]
+            best = min(values)
+            winners = [str(i) for i, value in enumerate(values, 1) if value == best]
+            subject = (
+                "Option " + winners[0] + " is"
+                if len(winners) == 1
+                else "Options " + " and ".join(winners) + " tie for"
+            )
+            return f"{subject} the {label} ({unit.format(best)}). Which number would you like?"
+
+
 async def turn(session, state, text, profile, emit=lambda name: None):
     async def tool(name, **kwargs):
         emit(name)
@@ -172,6 +211,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         "nahi chahiye": "no",
         "haan ji": "yes",
     }.get(q, q)
+    state.pop("card_intro", None)
     pending = state.pop("preview", None)
     choices = state.pop("choices", [])
     challenge = state.pop("challenge", None)
@@ -259,8 +299,15 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 (d, dict(cap=profile["default_budget"], exclude=[], empty_only=True))
                 for d in choices
             ]
+            state["card_intro"] = (
+                "From your last order at today’s prices. Which would you like?"
+            )
             return "From your last order, at current prices — " + options_text(choices)
         if choices:
+            comparison = compare_choices(q, choices)
+            if comparison:
+                state["choices"] = choices
+                return comparison
             chosen = {
                 "first": 1,
                 "pehla": 1,
@@ -272,6 +319,9 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 "2": 2,
                 "3": 3,
             }.get(q)
+            if (chosen and chosen > len(choices)) or (q.isdigit() and not chosen):
+                state["choices"] = choices
+                return f"Please pick a number from 1 to {len(choices)}."
             if chosen and chosen <= len(choices):
                 d, limits = choices[chosen - 1]
                 if cart["items"] and (
@@ -510,6 +560,11 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 )
                 for d in options[:3]
             ]
+            state["card_intro"] = (
+                "One match. Tap it to review your cart."
+                if len(options) == 1
+                else "Which would you like? Tap a dish or reply with its number."
+            )
             return options_text(options)
         await tool(
             "add_to_cart",

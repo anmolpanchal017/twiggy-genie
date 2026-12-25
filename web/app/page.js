@@ -488,9 +488,11 @@ export default function Page() {
         F("");
         B({});
         let tools = [],
+          spoken,
           reply = "";
         const start = [...chat, { prompt }];
-        const update = () => H([...start, { reply, tools: [...tools] }]);
+        const update = () =>
+          H([...start, { reply, spoken, tools: [...tools] }]);
         update();
         const res = await api("web/chat", "POST", {
           thread: thread.current,
@@ -516,6 +518,7 @@ export default function Page() {
             if (event.tool) tools.push(event.tool);
             if (event.chunk) reply += event.chunk;
             if (event.done) {
+              spoken = event.spoken;
               B(event);
               if (event.order) A(await api("orders/" + event.order + "/track"));
             }
@@ -1358,7 +1361,9 @@ export default function Page() {
                             onClick={() => {
                               window.speechSynthesis?.cancel();
                               window.speechSynthesis?.speak(
-                                new SpeechSynthesisUtterance(m.reply),
+                                new SpeechSynthesisUtterance(
+                                  m.spoken || m.reply,
+                                ),
                               );
                             }}
                           >
@@ -1376,6 +1381,19 @@ export default function Page() {
                       cart={cart}
                       ask={ask}
                     />
+                  )}
+                  {answer.choices?.length > 1 && (
+                    <div className="compare" aria-label="Compare these dishes">
+                      {["Fastest", "Cheapest", "Least spicy"].map((label) => (
+                        <button
+                          key={label}
+                          disabled={busy}
+                          onClick={() => ask(label)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   )}
                   {answer.choices?.map((dish, i) => (
                     <Choice
