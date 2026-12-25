@@ -76,10 +76,6 @@ def signup(data: SignupRequest) -> SignupResponse:
         )
 
     except AuthApiError as exc:
-        print("[SIGNUP ERROR]")
-        print(f"Status: {exc.status}")
-        print(f"Code: {getattr(exc, 'code', None)}")
-        print(f"Message: {exc.message}")
 
         if exc.status == 429:
             raise HTTPException(

@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI
+from backend.app.api.routes.tracking import router as tracking_router
 
 from backend.app.api.routes.auth import router as auth_router
 from backend.app.api.routes.profile import router as profile_router
@@ -15,7 +16,7 @@ app = FastAPI(
     description="AI-powered food ordering platform over MCP",
     version="0.1.0",
     swagger_ui_parameters={
-        "persistAuthorization": True
+        "persistAuthorization": False
     },
 )
 
@@ -27,6 +28,7 @@ app.include_router(restaurant_router)
 app.include_router(cart_router)
 app.include_router(order_router)
 app.include_router(checkout_router)
+app.include_router(tracking_router)
 
 
 
