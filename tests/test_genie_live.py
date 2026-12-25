@@ -89,3 +89,28 @@ async def test_time_picks_respect_profile():
             assert dish["price"] <= 300 and dish["veg_type"] == "veg"
             assert "peanut" not in dish["allergens"]
         assert not (await call(client, "view_cart"))["items"]
+
+
+@pytest.mark.asyncio
+async def test_chennai_screenshot(monkeypatch):
+    from test_checkout_live import call as rest
+    async def misleading_hint(_):
+        return {"query": "spicy food", "cuisine": "Street Food"}
+    monkeypatch.setenv("GENIE_KEY", "stub")
+    monkeypatch.setattr("genie.agent.interpret", misleading_hint)
+    profile = dict(diet="veg", city="Chennai", allergens=["egg", "shellfish"], budget=500)
+    token = rest(None, "/eval/token", profile)["token"]
+    profile["default_budget"] = profile.pop("budget")
+    state = {}
+    async with connection(BASE.removesuffix("/api"), token) as client:
+        for i, text in enumerate(["mujhe kuch streat food khana hai lekin samajh nhi aa rha ky khau",
+                                  "kuch spicy me to hoga", "Show spicy food"]):
+            reply = await turn(client, state, text, profile)
+            assert state.get("choices"), reply
+            if i == 0:
+                assert "other snacks" in reply
+            for dish, _ in state["choices"]:
+                assert dish["veg_type"] == "veg" and dish["price"] <= 500
+                assert not set(dish["allergens"]).intersection(profile["allergens"])
+                assert not i or dish["spice_level"] >= 3
+        assert not (await call(client, "view_cart"))["items"]

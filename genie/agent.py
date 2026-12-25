@@ -206,7 +206,14 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         items = ", ".join(f"{i['quantity']} × {i['name']}" for i in p["items"])
         return f"{items} from {p['restaurant_name']} · ₹{p['total_amount']} · {p['eta_minutes']} min to {p['delivery_address']}. Shall I place this order?"
 
-    q = text.lower().strip(" .!?\n")
+    q = " ".join(text.lower().strip(" .!?\n").split())
+    q = re.sub(r"\b(?:streat|street|strit)\s*food\b", "street food", q)
+    browsing = bool(
+        re.search(
+            r"\b(kya khau[n]?|ky khau|samajh|options|hoga|milega|suggestions|recommendations)\b",
+            q,
+        )
+    )
     q = re.sub(r"\b(moongfali|mungfali|moongphali)\b", "peanut", q)
     q = re.sub(
         r"\b(peanuts?|dairy|milk|gluten|egg|soy|tree nuts?|shellfish) (?:mat (?:dalna|daalna)|nahi chahiye|ke bina|nahi)\b",
@@ -480,7 +487,21 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         general = now_picks or re.search(
             "lunch|dinner|breakfast|jain|vegetarian|veg |khana", q
         )
-        if not swap and not now_picks and os.getenv("GENIE_KEY"):
+        # Generic flavour requests are already structured. A model may otherwise
+        # send "spicy food" as an exact dish name or infer an unrequested cuisine.
+        generic_spice = re.fullmatch(
+            r"(?:show |find |suggest )?(?:kuch |something )?(?:spicy|teekha|tikha)(?: food| dishes| me to hoga| mein to hoga)?",
+            q,
+        )
+        if generic_spice and not q.startswith("order"):
+            browsing = True
+        if (
+            not swap
+            and not now_picks
+            and not generic_spice
+            and not (browsing and cuisine)
+            and os.getenv("GENIE_KEY")
+        ):
             hints = await interpret(q)
             emit(
                 "language model · search filters" if hints else "local search fallback"
@@ -541,6 +562,19 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             if (not items or swap or r["id"] == cart["restaurant_id"])
             and (not swap or d["id"] != item["dish_id"])
         ]
+        alternative = None
+        if not options and cuisine == "street food" and not swap and not query:
+            snack_args = {k: v for k, v in args.items() if k != "cuisine"}
+            snacks = await tool("search_restaurants", **snack_args)
+            options = [
+                d
+                for r in snacks["restaurants"]
+                if not items or r["id"] == cart["restaurant_id"]
+                for d in r["matches"]
+                if re.search(r"chaat|vada|puri|pav|dabeli|roll", d["name"], re.I)
+            ]
+            alternative = f"No matching Street Food restaurant in {profile['city']}. Here are other snacks within your filters."
+            browsing = True
         if re.search("lunch|dinner|breakfast", q):
             options = [
                 d
@@ -567,9 +601,13 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             options = [d for d in options if d["spice_level"] < state.get("spice", 3)]
         if not options:
             state["result"] = "alternative"
+            if items and not swap:
+                return f"Your cart is at {cart['restaurant_name']} with ₹{remaining} left for this request. Try another dish there or clear your cart to switch?"
+            if alternative:
+                return f"No matching street snacks in {profile['city']}. Would you like spicy dishes from other cuisines?"
             return f"No match within your filters and ₹{cap} total. Would you like a different dish or quantity?"
         pick = options[0]
-        if re.search(
+        if browsing or re.search(
             r"^(show|find|suggest|list|recommend|search)|\b(dikhao|batao|suggest karo)\b",
             q,
         ):
@@ -599,6 +637,9 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 if len(options) == 1
                 else "Which would you like? Tap a dish or reply with its number."
             )
+            if alternative:
+                state["card_intro"] = alternative + " Which would you like?"
+                return alternative + " " + options_text(options)
             if now_picks:
                 state["card_intro"] = (
                     f"{meal} picks for right now. Which would you like?"
