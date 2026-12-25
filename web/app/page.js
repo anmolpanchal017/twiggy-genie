@@ -1326,7 +1326,7 @@ export default function Page() {
                     <div className="quick">
                       {[
                         ["Spicy picks under ₹300", "Show spicy food under 300"],
-                        ["A quick lunch", "Show lunch within 30 minutes"],
+                        ["Picks for right now", "Suggest for now"],
                         ["My usual", "my usual"],
                       ].map(([label, msg]) => (
                         <button key={msg} onClick={() => ask(msg)}>

@@ -3,6 +3,7 @@
 import os
 import re
 import logging
+from datetime import datetime, timedelta, timezone
 from pydantic import BaseModel, Field, ConfigDict
 import httpx
 from genie.client import call, ToolError
@@ -135,6 +136,19 @@ def options_text(options):
         )
         + ". Which one? Reply with a number."
     )
+
+
+def meal_window(hour):
+    """Soft ranking preferences in IST for the six supported cities."""
+    if 5 <= hour < 11:
+        return "Breakfast", r"idli|dosa|upma|vada|paratha"
+    if 11 <= hour < 16:
+        return "Lunch", r"thali|rice|biryani|chole|dal"
+    if 16 <= hour < 19:
+        return "Evening snack", r"chaat|puri|pav|roll|dabeli"
+    if 19 <= hour < 23:
+        return "Dinner", r"paneer|biryani|thali|dal|khichdi"
+    return "Late-night", r"khichdi|idli|salad|bowl"
 
 
 def compare_choices(q, choices):
@@ -453,8 +467,20 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             args["max_spice"] = 1
         elif re.search("spicy|teekha|tikha", q):
             args["min_spice"] = 3
-        general = re.search("lunch|dinner|breakfast|jain|vegetarian|veg |khana", q)
-        if not swap and os.getenv("GENIE_KEY"):
+        now_picks = q in {
+            "suggest for now",
+            "abhi kya khau",
+            "abhi kya khaun",
+            "what should i eat now",
+        }
+        if now_picks:
+            hour = datetime.now(timezone(timedelta(hours=5, minutes=30))).hour
+            meal, preference = meal_window(hour)
+            q = "suggest food"
+        general = now_picks or re.search(
+            "lunch|dinner|breakfast|jain|vegetarian|veg |khana", q
+        )
+        if not swap and not now_picks and os.getenv("GENIE_KEY"):
             hints = await interpret(q)
             emit(
                 "language model · search filters" if hints else "local search fallback"
@@ -523,6 +549,14 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                     "rasmalai|custard|gulab|brownie|chikki", d["name"], re.I
                 )
             ]
+        if now_picks:
+            options.sort(
+                key=lambda d: (
+                    not re.search(preference, d["name"], re.I),
+                    d["eta_minutes"],
+                    -d["rating"],
+                )
+            )
         if "light" in q:
             options.sort(
                 key=lambda d: (
@@ -565,6 +599,11 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 if len(options) == 1
                 else "Which would you like? Tap a dish or reply with its number."
             )
+            if now_picks:
+                state["card_intro"] = (
+                    f"{meal} picks for right now. Which would you like?"
+                )
+                return f"{meal} picks — " + options_text(options)
             return options_text(options)
         await tool(
             "add_to_cart",

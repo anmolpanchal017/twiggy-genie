@@ -72,3 +72,20 @@ async def test_shortlist_comparison_never_orders():
         await turn(client, state, "dusra", profile)
         assert state["preview"]["items"][0]["dish_id"] == original[1][0]["id"]
         assert "order" not in state
+
+
+@pytest.mark.asyncio
+async def test_time_picks_respect_profile():
+    from genie.agent import meal_window
+    assert [meal_window(h)[0] for h in (5, 11, 16, 19, 23, 0)] == [
+        "Breakfast", "Lunch", "Evening snack", "Dinner", "Late-night", "Late-night"
+    ]
+    profile = dict(diet="veg", city="Bengaluru", allergens=["peanut"], default_budget=300)
+    state = {}
+    async with connection(BASE.removesuffix("/api"), fresh(300)) as client:
+        await turn(client, state, "abhi kya khau?", profile)
+        assert state["choices"]
+        for dish, _ in state["choices"]:
+            assert dish["price"] <= 300 and dish["veg_type"] == "veg"
+            assert "peanut" not in dish["allergens"]
+        assert not (await call(client, "view_cart"))["items"]
