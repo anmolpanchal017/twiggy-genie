@@ -29,10 +29,11 @@ def unique_options(rows):
     return main + variants
 
 
-def begin(state, options, limits, cart):
+def begin(state, options, limits, cart, args):
     pool = unique_options(options)
     state["browse"] = {
         "pool": pool,
+        "args": dict(args),
         "limits": limits,
         "cart": (cart.get("cart_id"), cart.get("version")),
         "seen": set(),
@@ -50,7 +51,7 @@ def page(state):
     return rows
 
 
-def refine(state, choices, q, cart):
+async def refine(state, choices, q, cart, tool):
     """Return None for a fresh request. Only recognise self-contained refinements."""
     more = MORE.fullmatch(q)
     cost = re.search(COST, q)
@@ -112,8 +113,39 @@ def refine(state, choices, q, cart):
     if eta:
         limits["eta"] = min(limits.get("eta") or 100000, int(eta[1]))
     key = {CHEAPER: "price", FASTER: "eta_minutes", MILDER: "spice_level"}.get(sort)
+    args = dict(search["args"])
+    if cost:
+        args["max_price"] = (limits["cap"] - cart["total_amount"]) // qty
+    if eta:
+        args["max_eta"] = limits["eta"]
+    if allergies:
+        args["exclude"] = limits["exclude"]
+    if key:
+        maximum = {
+            "price": "max_price",
+            "eta_minutes": "max_eta",
+            "spice_level": "max_spice",
+        }[key]
+        args[maximum] = min(args.get(maximum, 100000), choices[0][0][key] - 1)
+        if key == "spice_level":
+            args.pop("min_spice", None)
+    pool = search["pool"]
+    if (
+        min(args.get("max_price", 1), args.get("max_eta", 1)) <= 0
+        or args.get("max_spice", 0) < 0
+    ):
+        pool = []
+    elif not search["limits"].get("local_only"):
+        found = await tool("search_restaurants", **args)
+        pool = [
+            d
+            for r in found["restaurants"]
+            if not cart["items"] or r["id"] == cart["restaurant_id"]
+            for d in r["matches"]
+        ]
+    state["search_constraints"] = limits
     rows = []
-    for d in search["pool"]:
+    for d in pool:
         if key and d[key] >= choices[0][0][key]:
             continue
         if d["price"] * qty + cart["total_amount"] > limits["cap"]:
@@ -128,7 +160,7 @@ def refine(state, choices, q, cart):
         return "No match in this shortlist with that extra filter. Which other dish should I search for?"
     if key:
         rows.sort(key=lambda d: d[key])
-    begin(state, rows, limits, cart)
+    begin(state, rows, limits, cart, args)
     return ""
 
 

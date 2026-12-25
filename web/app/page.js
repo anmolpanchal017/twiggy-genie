@@ -1435,6 +1435,7 @@ export default function Page() {
                     <div className="quick">
                       {[
                         ["Spicy picks under ₹300", "Show spicy food under 300"],
+                        ["Something sweet", "Show sweet dishes"],
                         ["Picks for right now", "Suggest for now"],
                         ["My usual", "my usual"],
                         ["Frequently ordered", "my favourites"],
@@ -1513,6 +1514,28 @@ export default function Page() {
                       select={() => ask(String(i + 1))}
                     />
                   ))}
+                  {answer.alternatives?.length > 0 && (
+                    <div className="compare" aria-label="Other searches">
+                      {answer.alternatives.map((label) => (
+                        <button
+                          key={label}
+                          disabled={busy}
+                          onClick={() => ask(label)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {answer.has_more && (
+                    <button
+                      className="link nextPicks"
+                      disabled={busy}
+                      onClick={() => ask("More options")}
+                    >
+                      More options <ChevronRight />
+                    </button>
+                  )}
                   {activeStatus}
                   <div ref={bottom} />
                 </div>

@@ -42,3 +42,104 @@ async def test_screenshot(monkeypatch):
             seen.update(names)
         assert not failures
         assert not (await call(client, "view_cart"))["items"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "city", ["Bengaluru", "Mumbai", "Pune", "Delhi", "Chennai", "Hyderabad"]
+)
+async def test_desserts_across_cities(city, monkeypatch):
+    async def wrong(_):
+        raise AssertionError("local categories must work without model output")
+
+    monkeypatch.setattr("genie.agent.interpret", wrong)
+    monkeypatch.setenv("GENIE_KEY", "fake")
+    args = dict(city=city, diet="veg", allergens=["peanut"], budget=500)
+    token = rest(None, "/eval/token", args)["token"]
+    state = {}
+    async with connection(BASE.removesuffix("/api"), token) as client:
+        for phrase in (
+            "kuch meetha khana hai",
+            "show sweet dish",
+            "something sweet",
+            "mithai",
+            "desserts",
+        ):
+            reply = await turn(client, state, phrase, dict(profile, city=city))
+            if not state.get("choices"):
+                assert f"No eligible desserts in {city}" in reply
+            for d, _ in state.get("choices", []):
+                assert d["veg_type"] == "veg" and "peanut" not in d["allergens"]
+                assert any(
+                    w in d["name"].lower()
+                    for w in ("gulab", "rasmalai", "custard", "brownie", "chikki")
+                )
+        assert not (await call(client, "view_cart"))["items"]
+
+
+@pytest.mark.asyncio
+async def test_pages_and_confirmation():
+    async with connection(BASE.removesuffix("/api"), fresh()) as client:
+        s = {}
+        seen = set()
+        for text in [
+            "show spicy food under 300 within 45 minutes without dairy",
+            "aur dikhao",
+            "more options",
+            "kuch aur",
+        ]:
+            response = await turn(client, s, text, profile)
+            assert s["choices"], response
+            if "seen this shortlist" in response:
+                break
+            for d, _ in s["choices"]:
+                assert d["name"] not in seen
+                seen.add(d["name"])
+                assert d["price"] <= 300 and d["eta_minutes"] <= 45
+                assert d["spice_level"] >= 3 and "dairy" not in d["allergens"]
+        chosen = s["choices"][0][0]["id"]
+        await turn(client, s, "pehla wala", profile)
+        assert s["preview"]["items"][0]["dish_id"] == chosen and "order" not in s
+        await turn(client, s, "more?", profile)
+        await turn(client, s, "yes", profile)
+        assert "order" not in s
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "phrase,field",
+    [
+        ("thoda sasta", "price"),
+        ("something faster", "eta_minutes"),
+        ("isse kam teekha", "spice_level"),
+    ],
+)
+async def test_refinements(phrase, field):
+    async with connection(BASE.removesuffix("/api"), fresh()) as client:
+        s = {}
+        await turn(client, s, "show spicy food", profile)
+        first = s["choices"][0][0][field]
+        answer = await turn(client, s, phrase, profile)
+        assert "Which dish or cuisine" not in answer
+        assert s.get("choices") or "No match in this shortlist" in answer
+        for d, _ in s.get("choices", []):
+            assert d[field] < first
+        assert not (await call(client, "view_cart"))["items"]
+
+
+@pytest.mark.asyncio
+async def test_constraint_memory_and_cart_revision():
+    token = fresh()
+    async with connection(BASE.removesuffix("/api"), token) as client:
+        s = {}
+        await turn(client, s, "Show paneer", profile)
+        await turn(client, s, "without dairy", profile)
+        assert not s.get("choices")
+        await turn(client, s, "something sweet", profile)
+        assert all("dairy" not in d["allergens"] for d, _ in s.get("choices", []))
+        await turn(client, s, "start over", profile)
+        await turn(client, s, "something sweet", profile)
+        assert s["choices"]
+        rest(token, "/cart/items", dict(dish_id="D0757", quantity=1))
+        assert "changed" in await turn(client, s, "1", profile)
+        assert (await call(client, "view_cart"))["total_quantity"] == 1

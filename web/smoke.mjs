@@ -140,6 +140,24 @@ try {
   );
   await mobile.getByRole("button", { name: "Fastest", exact: true }).click();
   await mobile.getByText(/the fastest/).waitFor();
+  const firstPage = await mobile.locator(".option b").allTextContents();
+  await mobile
+    .getByRole("button", { name: "More options", exact: true })
+    .click();
+  await mobile.getByText("Here are more matches.").waitFor();
+  await mobile.locator(".option").first().waitFor();
+  const secondPage = await mobile.locator(".option b").allTextContents();
+  const clean = (x) => x.replace(/^\d+\. /, "");
+  assert(!firstPage.map(clean).some((n) => secondPage.map(clean).includes(n)));
+  await mobile.locator("dialog .composer input").fill("something sweet");
+  await mobile.locator("dialog .send").click();
+  await mobile
+    .locator(".option")
+    .filter({ hasText: /custard|rasmalai|jamun|brownie|chikki/i })
+    .first()
+    .waitFor();
+  assert.equal(await mobile.locator(".receipt").count(), 0);
+  console.log("PASS mobile more options, distinct cards and dessert category");
   await mobile.locator(".option").first().click();
   await mobile.getByText("Yes, place order").waitFor();
   // Simulate a missing microphone and a dictation provider saying "yes".

@@ -111,7 +111,11 @@ async def chat(body: Message, user=Depends(get_current_user)):
                 state["recent"] = next(
                     (str(o.order_id) for o in history if o.status != "CANCELLED"), None
                 )
-            if body.text.lower().strip(" .!?") in {"my favourites","my favorites","meri pasand"}:
+            if body.text.lower().strip(" .!?") in {
+                "my favourites",
+                "my favorites",
+                "meri pasand",
+            }:
                 state["frequent"] = await run_in_threadpool(favourites, user)
             base = os.getenv(
                 "GENIE_MCP_BASE", "http://127.0.0.1:" + os.getenv("PORT", "8000")
@@ -128,6 +132,8 @@ async def chat(body: Message, user=Depends(get_current_user)):
                     "preview": bool(state.get("preview")),
                     "extra": bool(state.get("challenge")),
                     "order": state.get("order"),
+                    "alternatives": state.get("alternatives", []),
+                    "has_more": bool(state.get("has_more") and state.get("choices")),
                     "choices": [
                         dict(d, quantity=limits.get("quantity", 1))
                         for d, limits in state.get("choices", [])

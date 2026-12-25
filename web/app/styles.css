@@ -1502,3 +1502,13 @@ aside {
   padding: 10px 12px;
   font-size: 13px;
 }
+.nextPicks {
+  align-self: center;
+  padding: 10px 18px;
+  border: 1px solid #c6dfd0;
+  border-radius: 22px;
+  background: white;
+}
+.nextPicks:hover {
+  background: #f1f8f2;
+}
