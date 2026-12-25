@@ -1,5 +1,6 @@
 
 from fastapi import HTTPException
+from backend.app.core.food_terms import CATEGORIES, canonical_query
 from backend.app.db.supabase import get_admin_client
 
 from backend.app.api.dependencies import AuthenticatedUser
@@ -61,7 +62,7 @@ def filter_dishes(
     max_spice=None, veg_only=False, exclude=None,
 ):
 
-    query = normalize_search(query)
+    query = canonical_query(normalize_search(query))
     results = []
 
     for dish in dishes:
@@ -79,7 +80,10 @@ def filter_dishes(
         if dish["price"] > budget:
             continue
 
-        if query and query.lower() not in dish["name"].lower():
+        if query in CATEGORIES:
+            if not CATEGORIES[query].search(dish["name"]):
+                continue
+        elif query and query.lower() not in dish["name"].lower():
             continue
 
         if (
@@ -177,7 +181,7 @@ def search_restaurants(
             dish["restaurant_id"], []
         ).append(dish)
 
-    query = normalize_search(query)
+    query = canonical_query(normalize_search(query))
     cuisine = normalize_search(cuisine)
     results = []
 
@@ -196,7 +200,7 @@ def search_restaurants(
 
         dish_query = query
 
-        if query and (
+        if query and query not in CATEGORIES and (
             query.lower() in restaurant["name"].lower()
             or query.lower() in restaurant["cuisine"].lower()
         ):

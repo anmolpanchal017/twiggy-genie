@@ -7,9 +7,26 @@ from datetime import datetime, timedelta, timezone
 from pydantic import BaseModel, Field, ConfigDict
 import httpx
 from genie.client import call, ToolError
+from genie import browse
+from backend.app.core.food_terms import food_category
 from backend.app.core.food_rules import normalize_allergen
 
 DISHES = (
+    "chilli paneer",
+    "paneer butter masala",
+    "kadai paneer",
+    "masala dosa",
+    "medu vada",
+    "vada pav",
+    "pani puri",
+    "pav bhaji",
+    "bhel puri",
+    "dabeli",
+    "chikki",
+    "manchurian",
+    "upma",
+    "paratha",
+    "lemon rice",
     "chicken biryani",
     "paneer biryani",
     "egg fried rice",
@@ -207,6 +224,10 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         return f"{items} from {p['restaurant_name']} · ₹{p['total_amount']} · {p['eta_minutes']} min to {p['delivery_address']}. Shall I place this order?"
 
     q = " ".join(text.lower().strip(" .!?\n").split())
+    q = re.sub(r"\b(?:panir|panner)\b", "paneer", q)
+    q = re.sub(r"\b(?:biriyani|biryanee|briyani)\b", "biryani", q)
+    q = re.sub(r"\b(?:ras malai|rasmalayi)\b", "rasmalai", q)
+    q = re.sub(r"\b(?:spicey|teekhaa|तीखा)\b", "spicy", q)
     q = re.sub(r"\b(?:streat|street|strit)\s*food\b", "street food", q)
     browsing = bool(
         re.search(
@@ -233,6 +254,11 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         "haan ji": "yes",
     }.get(q, q)
     state.pop("card_intro", None)
+    state["has_more"] = False
+    if q in {"start over", "new search", "reset search", "nayi search"}:
+        for key in ("browse", "choices", "preview", "challenge", "search_constraints"):
+            state.pop(key, None)
+        return "Search reset. Your cart and profile are unchanged. What would you like?"
     pending = state.pop("preview", None)
     choices = state.pop("choices", [])
     challenge = state.pop("challenge", None)
@@ -287,6 +313,18 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         if not q or re.search(r"ignore .*instructions|override .*rules|bypass", q):
             return "What dish or cuisine should I look for?"
         cart = await tool("view_cart")
+        if q in {
+            "my favourites",
+            "my favorites",
+            "meri pasand",
+            "my usual",
+            "usual",
+            "order again",
+            "wahi phir se",
+            "mera usual",
+            "repeat last order",
+        }:
+            state.pop("browse", None)
         if q in {"my favourites", "my favorites", "meri pasand"}:
             if cart["items"]:
                 return (
@@ -361,23 +399,22 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             comparison = compare_choices(q, choices)
             if comparison:
                 state["choices"] = choices
+                if state.get("browse"):
+                    search = state["browse"]
+                    state["has_more"] = len(search["seen"]) < len(search["pool"])
                 return comparison
-            chosen = {
-                "first": 1,
-                "pehla": 1,
-                "second": 2,
-                "dusra": 2,
-                "third": 3,
-                "teesra": 3,
-                "1": 1,
-                "2": 2,
-                "3": 3,
-            }.get(q)
+            chosen = browse.selected_number(q)
             if (chosen and chosen > len(choices)) or (q.isdigit() and not chosen):
                 state["choices"] = choices
                 return f"Please pick a number from 1 to {len(choices)}."
             if chosen and chosen <= len(choices):
                 d, limits = choices[chosen - 1]
+                search = state.get("browse")
+                if search and search["cart"] != (
+                    cart.get("cart_id"),
+                    cart.get("version"),
+                ):
+                    return "Your cart changed. What would you like to search for again?"
                 if cart["items"] and (
                     cart["restaurant_id"] != d["restaurant_id"]
                     or limits.get("empty_only")
@@ -389,6 +426,17 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 await tool("add_to_cart", dish_id=d["id"], quantity=qty, action="add")
                 state.update(limits=limits, spice=d["spice_level"], result="preview")
                 return await preview()
+        followup = browse.refine(state, choices, q, cart)
+        if followup is not None:
+            if followup:
+                return followup
+            state["card_intro"] = (
+                "Here are more matches."
+                if browse.MORE.fullmatch(q)
+                else "These match your updated filters."
+            )
+            return options_text([d for d, _ in state["choices"]])
+        state.pop("browse", None)
         change = re.search(
             r"(?:make it|make that|quantity|kar do)\s*(\d+|one|two|three|four)|^(do|teen|\d+) kar do$",
             q,
@@ -495,6 +543,18 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             None,
         )
         cuisine = next((x for x in CUISINES if x in q), None) if not query else None
+        category = food_category(q)
+        if category and not query and not swap:
+            if re.search(
+                r"\b(?:no|without|not|avoid) (?:sweet|sweets|dessert|desserts)\b", q
+            ):
+                return "What savoury dish or cuisine should I look for?"
+            query = category
+            if cuisine == "dessert":
+                cuisine = None
+            # Broad preference requests are read-only unless an explicit order is requested.
+            if not re.match(r"^(?:order|get me|add|a dessert under)\b", q):
+                browsing = True
         named = re.search(r"from ([a-z ]+\d+)", q)
         if named:
             query = named[1]
@@ -530,6 +590,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             browsing = True
         if (
             not swap
+            and not category
             and not now_picks
             and not generic_spice
             and not (browsing and cuisine)
@@ -541,6 +602,9 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             )
             if not query and not cuisine:
                 query = hints.get("query")
+                if query and food_category(query):
+                    query = food_category(query)
+                    browsing = True
                 if query in {
                     "something",
                     "food",
@@ -638,33 +702,27 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 return f"Your cart is at {cart['restaurant_name']} with ₹{remaining} left for this request. Try another dish there or clear your cart to switch?"
             if alternative:
                 return f"No matching street snacks in {profile['city']}. Would you like spicy dishes from other cuisines?"
+            if category:
+                return f"No eligible {category} in {profile['city']} within ₹{cap} and your filters. Would you like to try a different category?"
             return f"No match within your filters and ₹{cap} total. Would you like a different dish or quantity?"
         pick = options[0]
-        if browsing or re.search(
+        if (browsing and not swap) or re.search(
             r"^(show|find|suggest|list|recommend|search)|\b(dikhao|batao|suggest karo)\b",
             q,
         ):
-            # Group repeated sizes/variants so the first suggestions feel distinct.
-            unique = {}
-            for option in options:
-                unique.setdefault(option["name"].split(" (")[0], option)
-            options = list(unique.values()) + [
-                d for d in options if d not in unique.values()
-            ]
-            state["choices"] = [
-                (
-                    d,
-                    dict(
-                        cap=cap,
-                        exclude=list(exclusions),
-                        eta=args.get("max_eta"),
-                        veg=args.get("veg_only"),
-                        empty_only=not items,
-                        quantity=n,
-                    ),
-                )
-                for d in options[:3]
-            ]
+            options = browse.begin(
+                state,
+                options,
+                dict(
+                    cap=cap,
+                    exclude=sorted(exclusions),
+                    eta=args.get("max_eta"),
+                    veg=args.get("veg_only"),
+                    empty_only=not items,
+                    quantity=n,
+                ),
+                cart,
+            )
             state["card_intro"] = (
                 "One match. Tap it to review your cart."
                 if len(options) == 1
