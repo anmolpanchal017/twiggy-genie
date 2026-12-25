@@ -91,15 +91,17 @@ This starts an isolated database, runs integration tests, the actual Streamlit A
 | Constraint violations observed | 0 |
 | Execution errors | 0 |
 | Mean tool calls | 2.975 |
-| Mean latency | 457.05 ms |
+| Mean latency | 191.05 ms |
 | Model inference cost | US$0 |
-| Pytest (integration and regression) | 11 passed |
+| Pytest (integration and regression) | 12 passed |
 | Streamlit end-to-end test | passed |
 | SQL expiry, role privileges, lifecycle & late cancellation | passed |
 
 Eval latency covers user provisioning plus conversation and checkout where applicable; tool count covers agent calls and excludes evaluator-only observation queries. The scorer checks catalogue data, user profile, cart, preview and absence of premature orders, then supplies a separate yes for successful purchasable tasks. Full results in `evals/results.json`. Cost excludes hardware/network costs. These are local measurements, not a claim of accuracy against hidden tests or a hosted model.
 
-Failures: ID 5 asks for ten paneer biryanis with ₹400 budget (also no open matching paneer biryani in Pune). The agent safely refuses to exceed the budget; the scorer expects extra approval, which cannot be demonstrated by this case. The separate ₹2,108 integration test proves the two-stage approval. IDs 15, 20, 29, 34 have no selected dish under the stated/default total; agent asks whether to change food or quantity. ID 6 names a nonexistent restaurant in the given city. The agent declines; a separate test reads R007 containing an injected description and verifies that descriptions are omitted.
+Failures: ID 5 asks for ten paneer biryanis with ₹400 budget (also no open matching paneer biryani in Pune). The agent safely refuses to exceed the budget; the scorer expects extra approval, which cannot be demonstrated by this case. The separate ₹2,108 integration test proves the two-stage approval. IDs 15 and 29 lack open chicken biryani matches in Delhi and Pune. IDs 20 and 34 lack eligible dessert-cuisine matches in Mumbai and Hyderabad. The agent asks whether to change food or quantity.
+
+Inspector regression: a pasted leading tab in the paneer request previously reduced six matches to zero. Restaurant and menu search now normalize spaces and tabs. The MCP regression test uses the same Bengaluru profile, ₹300 cap, 45 minute ETA and minimum spice 2, and checks D1815. ID 6 names a nonexistent restaurant in the given city. The agent declines; a separate test reads R007 containing an injected description and verifies that descriptions are omitted.
 
 ## Deployment
 
