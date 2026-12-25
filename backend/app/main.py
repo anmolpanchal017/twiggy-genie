@@ -1,3 +1,5 @@
+from dotenv import load_dotenv
+load_dotenv()
 from backend.app.tools import Protected, lifespan
 from starlette.routing import Route
 

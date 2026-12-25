@@ -57,3 +57,15 @@ def track(order_id:UUID,user=Depends(get_current_user))->Tracking:
 @router.post("/{order_id}/cancel")
 def cancel(order_id:UUID, data:Cancel,user=Depends(get_current_user))->Tracking:
     return progress(user,order_id,data.reason)
+
+class Summary(BaseModel):
+    order_id: UUID
+    restaurant_id: str
+    total_amount: int
+    status: Status
+    created_at: datetime
+
+@router.get("")
+def recent_orders(user=Depends(get_current_user))->list[Summary]:
+    records=get_admin_client().rpc("list_my_orders",{"p_user_id":str(user.id)}).execute().data
+    return [Summary.model_validate(row) for row in records]

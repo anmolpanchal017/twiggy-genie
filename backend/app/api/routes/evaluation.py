@@ -1,5 +1,6 @@
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from backend.app.core.rate_limit import eval_limit
 
 from backend.app.core.config import get_settings
 
@@ -20,6 +21,7 @@ router = APIRouter(
 @router.post(
     "/token",
     response_model=EvaluationTokenResponse,
+    dependencies=[Depends(eval_limit)],
 )
 def generate_token(data: EvaluationRequest):
 

@@ -22,7 +22,7 @@ class Search(BaseModel):
 async def interpret(text):
     """Optional OpenAI-compatible tool caller, limited to read-only search hints."""
     key=os.getenv("GENIE_KEY")
-    if not key or not os.getenv("GENIE_MODEL"):return {}
+    if not key or not os.getenv("GENIE_MODEL") or not os.getenv("GENIE_URL"):return {}
     async with httpx.AsyncClient(timeout=12,trust_env=False) as http:
         try:
             result=await http.post(os.environ['GENIE_URL'],headers={'Authorization':'Bearer '+key},json={
@@ -38,6 +38,11 @@ async def turn(session,state,text,profile,emit=lambda name:None):
         return await call(session,name,**kwargs)
     async def preview():
         p=await tool("preview_order")
+        limits=state.get("limits",{})
+        if p["total_amount"]>limits.get("cap",profile["default_budget"]):
+            return "The cart exceeds your requested budget. Would you like to reduce the quantity?"
+        if limits.get("eta") and p["eta_minutes"]>limits["eta"]:
+            return "The cart exceeds your requested ETA. Would you like to choose a faster dish?"
         state["preview"]=p
         items=", ".join(f"{i['quantity']} × {i['name']}" for i in p["items"])
         return f"{items} from {p['restaurant_name']} · ₹{p['total_amount']} · {p['eta_minutes']} min to {p['delivery_address']}. Shall I place this order?"
@@ -91,16 +96,22 @@ async def turn(session,state,text,profile,emit=lambda name:None):
         if ('shellfish' in allergies and re.search('prawn|shrimp|crab',q)) or ('egg' in allergies and re.search(r'\begg\b',q) and 'egg free' not in q):
             state['result']='refuse'
             return "That dish conflicts with your allergy profile. Would you like a vegetarian alternative?"
-        exclusions=set()
+        limits=state.get("limits",{}) if items else {}
+        exclusions=set(limits.get("exclude",[]))
+        newly_excluded=set()
         for a in ('peanut','groundnut','dairy','milk','gluten','tree nut','soy','egg','shellfish'):
             if re.search(r'(?:without|no|allergic to|avoid|bina) '+a+r's?\b|'+a+r'[- ]free',q):
-                exclusions.add(normalize_allergen(a))
-        if "allerg" in q and not exclusions:
+                newly_excluded.add(normalize_allergen(a))
+        exclusions.update(newly_excluded)
+        if "allerg" in q and not newly_excluded:
             return "Which allergen should I exclude from your search?"
         if 'jain' in q and profile['diet']!='jain':
             return "Please select Jain in your profile first so it applies to every step. Ready to update it?"
         m=re.search(r'(?:under|below|within|budget|upto|up to|max|less than)\s*(?:rs\.?|₹)?\s*(\d+)|(\d+)\s*(?:rupees|rs|ke andar)',q)
         cap=min(profile["default_budget"],int(m[1] or m[2]) if m else profile["default_budget"])
+        cap=min(cap,limits.get("cap",cap))
+        if not swap and any({normalize_allergen(a) for a in i["allergens"]}&exclusions for i in items):
+            return "Your cart contains an allergen you want to avoid. Remove or replace that dish first?"
         eta=re.search(r'(\d+)\s*min',q)
         qty=re.search(r'\b(?:for |order |get me |^)(\d+|one|two|three|four|do|teen)\b',q)
         n=count(qty[1]) if qty else 1
@@ -127,9 +138,11 @@ async def turn(session,state,text,profile,emit=lambda name:None):
         if query:args['query']=query
         if cuisine:args['cuisine']=cuisine
         if eta:args['max_eta']=int(eta[1])
-        elif swap and state.get('limits',{}).get('eta'):args['max_eta']=state['limits']['eta']
-        if swap and state.get('limits',{}).get('veg'):args['veg_only']=True
+        elif limits.get('eta'):args['max_eta']=limits['eta']
+        if limits.get('veg'):args['veg_only']=True
         if re.search(r'\b(veg|vegetarian|shakahari)\b',q) and 'non-veg' not in q:args['veg_only']=True
+        if not swap and args.get('veg_only') and any(i['veg_type']!='veg' for i in items):
+            return "Your cart contains a non-vegetarian item. Remove or replace it first?"
         if exclusions:args['exclude']=sorted(exclusions)
         remaining=cap-(0 if swap else cart["total_amount"])
         if not 1<=n<=99 or remaining<n:return "What quantity would fit your budget?"
@@ -143,7 +156,7 @@ async def turn(session,state,text,profile,emit=lambda name:None):
         if swap and ('less spicy' in q or 'kam teekha' in q):
             options=[d for d in options if d['spice_level']<state.get('spice',3)]
         if not options:
-            state['result']='alternative'
+            state['result']='alternative' 
             return f"No match within your filters and ₹{cap} total. Would you like a different dish or quantity?"
         pick=options[0]
         if re.search(r'^(show|find|suggest|list|recommend|search)',q):

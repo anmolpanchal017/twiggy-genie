@@ -178,3 +178,12 @@ if prompt:
         st.write_stream(chunks())
     S.history.append(dict(role="assistant",text=reply,tools=trace))
     st.rerun()
+
+with st.sidebar:
+    with st.expander("Recent orders"):
+        try:
+            orders=api("GET","/orders")
+            for order in orders:
+                if st.button(f"₹{order['total_amount']} · {order['order_id'][:8]}",key=order["order_id"]):
+                    S.agent["order"]=order["order_id"];st.rerun()
+        except Exception:st.caption("Order history unavailable.")
