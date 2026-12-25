@@ -26,11 +26,6 @@ import {
   Volume2,
   Square,
   ArrowRight,
-  Check,
-  Trash2,
-  RotateCcw,
-  Utensils,
-  MessageCircle,
   CircleAlert,
   LogOut,
 } from "lucide-react";
@@ -96,6 +91,10 @@ async function api(path, method = "GET", body) {
     body: body instanceof ArrayBuffer ? body : JSON.stringify(body),
     cache: "no-store",
   });
+  if (res.status === 401 && path !== "profile" && !path.startsWith("auth/")) {
+    location.reload();
+    throw Error("Please sign in again.");
+  }
   if (res.ok && path === "web/chat") return res;
   const data = await res.json().catch(() => ({}));
   if (!res.ok)
@@ -371,13 +370,24 @@ export default function Page() {
   }
   function menuOpen(r) {
     run(async () => {
-      D(
-        await api(
-          user
-            ? "restaurants/" + r.id + "/menu"
-            : "web/browse/" + r.id + "?city=" + city,
-        ),
+      const data = await api(
+        user
+          ? "restaurants/" + r.id + "/menu"
+          : "web/browse/" + r.id + "?city=" + city,
       );
+      const search = query.trim().toLowerCase().replace(/\s+/g, " ");
+      const all = [r.cuisine, r.name].some((x) =>
+        x.toLowerCase().includes(search),
+      );
+      data.dishes = data.dishes.filter(
+        (d) =>
+          (all || d.name.toLowerCase().includes(search)) &&
+          (!filters.veg_only || d.veg_type === "veg") &&
+          (!filters.max_price || d.price <= filters.max_price) &&
+          (!filters.max_eta || d.eta_minutes <= filters.max_eta) &&
+          (!filters.min_spice || d.spice_level >= filters.min_spice),
+      );
+      D(data);
       M("Menu");
     });
   }
@@ -512,7 +522,17 @@ export default function Page() {
     );
   }
   const count = cart?.total_quantity || 0;
-  const list = (rows || []).filter(
+  const seen = new Set();
+  const featured = [],
+    rest = [];
+  for (const row of rows || []) {
+    if (seen.has(row.cuisine)) rest.push(row);
+    else {
+      seen.add(row.cuisine);
+      featured.push(row);
+    }
+  }
+  const list = [...featured, ...rest].filter(
     (r) => tab !== "Saved" || saved.includes(r.id),
   );
   const bag = (
@@ -720,6 +740,7 @@ export default function Page() {
           </nav>
           <button
             className="profile"
+            aria-label={user ? "My profile" : "Sign in"}
             onClick={() => (user ? profile() : auth(null))}
           >
             <UserRound />
@@ -737,6 +758,11 @@ export default function Page() {
       </header>
       <main className="wrap">
         {!panel && notice}
+        {busy && !panel && (
+          <div className="busy" role="status">
+            Working…
+          </div>
+        )}
         <div className="grid">
           <div className="left">
             {tab === "Discover" && (
@@ -1112,7 +1138,7 @@ export default function Page() {
                     className="link"
                     onClick={() =>
                       run(async () => {
-                        await api("auth/logout", "POST");
+                        await api("auth/logout", "POST").catch(() => {});
                         location.reload();
                       })
                     }

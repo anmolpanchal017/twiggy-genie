@@ -892,3 +892,77 @@ small {
     font-size: 16px;
   }
 }
+button {
+  transition:
+    background-color 0.18s,
+    color 0.18s,
+    transform 0.18s;
+}
+.cuisines button {
+  flex-shrink: 0;
+}
+.dialog .soft {
+  white-space: nowrap;
+}
+.dialog {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dialog .row h2 {
+  overflow-wrap: anywhere;
+}
+.busy {
+  position: fixed;
+  z-index: 10;
+  bottom: 85px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--g);
+  padding: 12px 22px;
+  border-radius: 28px;
+  color: white;
+}
+@media (max-width: 380px) {
+  .brand {
+    font-size: 16px;
+  }
+  .brand svg {
+    width: 25px;
+  }
+  .mobile {
+    padding: 0;
+  }
+  .loc svg:last-child {
+    display: none;
+  }
+  .profile {
+    padding: 6px;
+  }
+  .top {
+    gap: 5px;
+  }
+  .suggestions button {
+    padding: 5px;
+  }
+  .suggestions svg {
+    display: none;
+  }
+  .actions {
+    gap: 3px;
+  }
+  .actions button {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .heading h2 {
+    font-size: 17px;
+  }
+  .heroFood,
+  .orbit {
+    right: -15%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
