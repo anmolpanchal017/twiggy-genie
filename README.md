@@ -4,12 +4,12 @@ An authenticated AI-agent food ordering project for India AI Open. Next.js, Reac
 
 ## Upgrade on Windows from the previous local builds
 
-For the 42-commit web version at `82d1be6`, stop both servers and use the local update bundle in the existing repository. Adjust the download path if needed.
+For the 46-commit V4 version at `572d4bc`, stop both servers and use the local update bundle in the existing repository. Adjust the download path if needed.
 
 ```powershell
 git status --short
-git bundle verify "D:\Downloads\Twiggy-V4.bundle"
-git pull --ff-only "D:\Downloads\Twiggy-V4.bundle" main
+git bundle verify "D:\Downloads\Twiggy-V5.bundle"
+git pull --ff-only "D:\Downloads\Twiggy-V5.bundle" main
 ```
 
 Run `npm.cmd ci` inside `web` to install the updated dependencies. No new SQL migration is needed.
@@ -62,6 +62,12 @@ The model can return validated search hints only. Cart mutations and checkout ar
 - On localhost or HTTPS, tap the microphone and allow microphone access. Stop to send audio to Groq Whisper (30 seconds, 4 MB limit). Review and edit the text before sending. Use English or Roman Hinglish. Transcripts may need corrections. The speaker icon reads the last response through the browser speech service, which can be device or provider dependent. Only use it where it is appropriate to read an address aloud.
 - Expand **steps** for model/filter and MCP steps. Provider failures fall back to the local parser. For a quick check of your own configuration, use `uv run python -m scripts.check_genie`. It sends one synthetic food query to the configured chat endpoint, without making an order.
 
+### Comparing suggestions and meal times
+
+Use “Show spicy food” then “inmein se sabse jaldi kaunsa aayega?” or tap Fastest, Cheapest or Least spicy. This compares only the current cards, preserves their numbers and does not add to the cart. Cheapest includes the requested quantity. Select a number to review. Read aloud includes the dish details even though the web reply uses a shorter introduction.
+
+“Abhi kya khau?” or Picks for right now ranks eligible dishes by Indian local time. Breakfast starts at 05:00, lunch at 11:00, snacks at 16:00, dinner at 19:00 and late-night picks at 23:00. These are ranking preferences followed by ETA and rating. The same budget, dietary and allergy rules apply.
+
 ### Web client
 
 Restaurant cards use illustrative photos selected from matching dishes. Open a restaurant to search within its filtered menu and sort by price or delivery time. Genie suggestions show dish details. Try “show fruit custard for two under 500” followed by “pehla”. Check the quantities and address on the timed receipt before approval. Active orders display a live timeline. Dismissing a completed or cancelled order leaves its history intact.
@@ -106,7 +112,7 @@ Run the isolated demo above with GENIE_KEY empty. In web, run `npm.cmd ci`, `npm
 
 The production build and Chromium smoke test passed on Linux. Covered guest browsing, saved restaurants, phone layout, search, menu, cart edits, agent steps, preview, approval, tracking and cancellation. Live Supabase, real microphone playback, live hosted inference and Windows were not exercised in this run.
 
-### V4 local regression results
+### V5 local regression results
 
 | Metric | Result |
 |---|---:|
@@ -115,9 +121,9 @@ The production build and Chromium smoke test passed on Linux. Covered guest brow
 | Constraint violations observed | 0 |
 | Execution errors | 0 |
 | Mean tool calls | 2.975 |
-| Mean latency | 166.75 ms |
+| Mean latency | 195.775 ms |
 | Model inference cost | US$0 |
-| Pytest (integration and regression) | 14 passed |
+| Pytest (integration and regression) | 16 passed |
 | Streamlit end-to-end test | passed |
 | SQL expiry, role privileges, lifecycle & late cancellation | passed |
 
