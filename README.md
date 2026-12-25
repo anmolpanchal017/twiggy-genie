@@ -4,17 +4,17 @@ An authenticated AI-agent food ordering project for India AI Open. Next.js, Reac
 
 ## Upgrade on Windows from the previous local builds
 
-For the V4 or V5 version at `572d4bc` or `d31f2b6`, stop both servers and use the local update bundle in the existing repository. Adjust the download path if needed.
+For the V6 version at `e782a7f`, stop both servers and use the local update bundle in the existing repository. Adjust the download path if needed.
 
 ```powershell
 git status --short
-git bundle verify "D:\Downloads\Twiggy-V6.bundle"
-git pull --ff-only "D:\Downloads\Twiggy-V6.bundle" main
+git bundle verify "D:\Downloads\Twiggy-V7.bundle"
+git pull --ff-only "D:\Downloads\Twiggy-V7.bundle" main
 ```
 
-If upgrading from V5 you can reuse your installed dependencies. **Apply supabase/migrations/012_group_orders.sql once in the Supabase SQL editor** after migrations 001–011. Copy only the SQL contents. The isolated demo applies all migrations on startup.
+V7 reuses the V6 dependencies and schema. No new migration is needed. If migration 012 was skipped during the V6 install, apply it once after 001–011 for groups and frequent dishes. The isolated demo applies all migrations on startup.
 
-**ZIP alternative**. Stop both servers with Ctrl+C. Extract the new ZIP separately. From your existing clean repository, run `git pull --ff-only "C:\path\to\extracted\twiggy-genie" main` with the real extracted folder. This reads local Git objects, preserves ignored .env and .venv, and contacts no GitHub account. Run `uv sync --locked`, then start the two servers below. Apply migration 012 as above. Alternatively use the fresh extraction with a private local copy of your .env. Keep old files until verified.
+**ZIP alternative**. Stop both servers with Ctrl+C. Extract the new ZIP separately. From your existing clean repository, run `git pull --ff-only "C:\path\to\extracted\twiggy-genie" main` with the real extracted folder. This reads local Git objects, preserves ignored .env and .venv, and contacts no GitHub account. Run `uv sync --locked`, then start the two servers below. Do not rerun applied migrations. Alternatively use the fresh extraction with a private local copy of your .env. Keep old files until verified.
 
 ## Start here — local demo without credentials
 
@@ -75,6 +75,14 @@ Use “Show spicy food” then “inmein se sabse jaldi kaunsa aayega?” or tap
 3. Choose dishes using + or −. The list refreshes every five seconds. Only picks matching both the contributor and host profiles are accepted. Review listed allergens for your own food. The group does not guarantee compatibility between different contributors.
 4. The host selects **Move picks to cart**. This consumes the link and adds all suggestions in one transaction. Review the combined total, then request a new preview and confirm. A host can instead close the invite without adding anything. If you edit your private cart, create a fresh link. Forgetting the link only removes the local shortcut.
 
+### Genie follow-ups in V7
+
+- Ask “Show spicy food under 300 within 45 minutes”, then “more?” or “aur dikhao”. Each page shows up to three distinct display names from the current MCP shortlist. Different portion sizes can appear. Once exhausted, the current numbered selections remain available.
+- “Thoda sasta”, “something faster” and “isse kam teekha” compare against the first visible dish. “Cheapest”, “Fastest” and “Least spicy” compare the displayed cards. “Pehla wala” selects the first card for review. Placement still needs explicit confirmation.
+- “Something sweet”, “show sweet dish”, “mithai” and “kuch meetha” search dessert dishes. With the supplied open menus, vegetarian desserts without peanuts were available in Bengaluru, Delhi and Pune. In Chennai, Mumbai and Hyderabad, Genie can offer other searches instead. Selection depends on profile, availability and current filters.
+- Use “without dairy” or “under 200” to narrow a list. “Start over” resets search preferences and invalidates the pending conversation preview. It leaves the profile and cart intact.
+- The language model is optional. Category and paging tests use real local MCP with no live model. The provider failure tests use simulated timeout, permission and malformed tool responses. For a separate configured provider check use `uv run python -m scripts.check_genie`.
+
 ### Genie updates
 
 - Ask “mujhe kuch streat food khana hai lekin samajh nhi aa rha ky khau” in Chennai. If there is no Street Food match, Genie labels other qualifying snacks. “Kuch spicy me to hoga” and “Show spicy food” request suggestions without adding a dish.
@@ -125,7 +133,7 @@ Run the isolated demo above with GENIE_KEY empty. In web, run `npm.cmd ci`, `npm
 
 The production build and Chromium smoke test passed on Linux. Covered two separate sessions sharing picks, host import, frequent dishes, guest browsing, saved restaurants, phone layout, search, menu, cart edits, agent steps, preview, approval, tracking and cancellation. Live Supabase, real microphone playback, live hosted inference and Windows were not exercised in this run.
 
-### V6 local regression results
+### V7 local regression results
 
 | Metric | Result |
 |---|---:|
@@ -134,9 +142,9 @@ The production build and Chromium smoke test passed on Linux. Covered two separa
 | Constraint violations observed | 0 |
 | Execution errors | 0 |
 | Mean tool calls | 2.975 |
-| Mean latency | 162.85 ms |
+| Mean latency | 189.7 ms |
 | Model inference cost | US$0 |
-| Pytest (integration and regression) | 20 passed |
+| Pytest (integration and regression) | 37 passed |
 | Streamlit end-to-end test | passed |
 | SQL expiry, role privileges, lifecycle & late cancellation | passed |
 
