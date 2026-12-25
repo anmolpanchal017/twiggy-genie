@@ -1,6 +1,7 @@
 """Finite, thread-local result pages. No checkout or mutation authority."""
 
 import re
+
 from backend.app.core.food_rules import normalize_allergen
 
 MORE = re.compile(
@@ -11,7 +12,6 @@ FASTER = r"faster|sooner|jaldi|quick delivery"
 MILDER = r"less spicy|milder|kam teekha|kam tikha|less hot|less spice"
 COST = r"(?:under|below|up to|max|budget|within)\s*₹?\s*(\d+)(?!\d|\s*min)"
 ETA = r"(\d+)\s*min"
-AVOID = r"(?:no|without|avoid|bina|allergic to) (tree nuts?|peanuts?|dairy|milk|soy|egg|gluten|shellfish|groundnuts?)\b"
 
 
 def unique_options(rows):
@@ -56,7 +56,7 @@ async def refine(state, choices, q, cart, tool):
     more = MORE.fullmatch(q)
     cost = re.search(COST, q)
     eta = re.search(ETA, q)
-    allergies = re.findall(AVOID, q)
+    positive, allergies = separate_exclusions(q)
     sort = next(
         (
             term
@@ -69,19 +69,9 @@ async def refine(state, choices, q, cart, tool):
         if not (cost or eta or allergies or sort):
             return None
         rest = re.sub(
-            AVOID
-            + "|"
-            + COST
-            + "|"
-            + ETA
-            + r"(?:utes?)?s?|"
-            + CHEAPER
-            + "|"
-            + FASTER
-            + "|"
-            + MILDER,
+            COST + "|" + ETA + r"(?:utes?)?s?|" + CHEAPER + "|" + FASTER + "|" + MILDER,
             " ",
-            q,
+            positive,
         )
         if re.sub(
             r"\b(?:in|show|me|please|thoda|thodi|isse|is se|something|kuch|aur|more|options?|dikhao|only|and|within|under|rupees|rs|bhi|wala|wali|chahiye|ka|se|wale|hai)\b|[ ,₹]",
@@ -182,3 +172,26 @@ def selected_number(q):
             )
             if match[1] in group
         )
+
+
+def separate_exclusions(text):
+    """Remove negated ingredients from the dish text, preserving positive names."""
+    excluded = set()
+    ingredient = r"(?:tree[ _]nuts?|peanuts?|groundnuts?|dairy|milk|gluten|eggs?|soybean|soya?|shellfish)"
+
+    def remember(match):
+        for value in re.findall(ingredient, match[0]):
+            excluded.add(normalize_allergen(value))
+        return " "
+
+    positive = re.sub(
+        r"\b(?:without|no|allergic to|avoid|bina) "
+        + ingredient
+        + r"(?:\s*(?:,|and|or|aur)\s*"
+        + ingredient
+        + r")*\b",
+        remember,
+        text,
+    )
+    positive = re.sub(r"\b" + ingredient + r"[- ]free\b", remember, positive)
+    return " ".join(positive.split()), excluded

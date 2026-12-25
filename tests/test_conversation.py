@@ -1,15 +1,23 @@
 """Exercise real MCP conversations on an isolated demo only."""
 
 import os
+
 import pytest
+from test_checkout_live import BASE, fresh
+from test_checkout_live import call as rest
+
 from genie.agent import turn
-from genie.client import connection, call
-from test_checkout_live import BASE, fresh, call as rest
+from genie.client import call, connection
 
 pytestmark = pytest.mark.skipif(
     os.getenv("TWIGGY_CHECKOUT_TEST") != "1", reason="Isolated demo only"
 )
-profile = dict(city="Bengaluru", diet="veg", default_budget=500, allergens=["peanut"])
+profile = {
+    "city": "Bengaluru",
+    "diet": "veg",
+    "default_budget": 500,
+    "allergens": ["peanut"],
+}
 
 
 @pytest.mark.asyncio
@@ -54,7 +62,7 @@ async def test_desserts_across_cities(city, monkeypatch):
 
     monkeypatch.setattr("genie.agent.interpret", wrong)
     monkeypatch.setenv("GENIE_KEY", "fake")
-    args = dict(city=city, diet="veg", allergens=["peanut"], budget=500)
+    args = {"city": city, "diet": "veg", "allergens": ["peanut"], "budget": 500}
     token = rest(None, "/eval/token", args)["token"]
     state = {}
     async with connection(BASE.removesuffix("/api"), token) as client:
@@ -140,6 +148,54 @@ async def test_constraint_memory_and_cart_revision():
         await turn(client, s, "start over", profile)
         await turn(client, s, "something sweet", profile)
         assert s["choices"]
-        rest(token, "/cart/items", dict(dish_id="D0757", quantity=1))
+        rest(token, "/cart/items", {"dish_id": "D0757", "quantity": 1})
         assert "changed" in await turn(client, s, "1", profile)
         assert (await call(client, "view_cart"))["total_quantity"] == 1
+
+
+@pytest.mark.asyncio
+async def test_negative_ingredients_are_not_dishes():
+    args = {"city": "Bengaluru", "diet": "veg", "allergens": ["egg"], "budget": 500}
+    token = rest(None, "/eval/token", args)["token"]
+    async with connection(BASE.removesuffix("/api"), token) as client:
+        s = {}
+        await turn(
+            client,
+            s,
+            "show sweet dishes without egg, peanuts and soy",
+            dict(profile, allergens=["egg"]),
+        )
+        assert s["choices"]
+        for dish, limits in s["choices"]:
+            assert set(limits["exclude"]) == {"egg", "peanut", "soy"}
+            assert not set(dish["allergens"]).intersection(limits["exclude"])
+        await turn(client, s, "dairy free", dict(profile, allergens=["egg"]))
+        assert "dairy" in s["search_constraints"]["exclude"]
+        assert not (await call(client, "view_cart"))["items"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["timeout", "bad_schema", "wrong_tool", "denied"])
+async def test_provider_falls_back_without_authority(monkeypatch, failure):
+    import httpx
+
+    monkeypatch.setenv("GENIE_URL", "https://example.invalid/chat")
+    monkeypatch.setenv("GENIE_KEY", "dummy")
+    monkeypatch.setenv("GENIE_MODEL", "stub")
+
+    async def post(self, url, **kwargs):
+        assert url == "https://example.invalid/chat"
+        if failure == "timeout":
+            raise httpx.ReadTimeout("simulated")
+        tool = "place_order" if failure == "wrong_tool" else "search_restaurants"
+        function = {"name": tool, "arguments": '{"confirmed":true}'}
+        return httpx.Response(
+            403 if failure == "denied" else 200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"tool_calls": [{"function": function}]}}]},
+        )
+
+    from genie import agent
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    assert await agent.interpret("show paneer") == {}

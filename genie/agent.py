@@ -1,15 +1,17 @@
 """Constrained ordering agent. Only literal user approvals can advance checkout."""
 
+import logging
 import os
 import re
-import logging
 from datetime import datetime, timedelta, timezone
-from pydantic import BaseModel, Field, ConfigDict
+
 import httpx
-from genie.client import call, ToolError
-from genie import browse
-from backend.app.core.food_terms import food_category
+from pydantic import BaseModel, ConfigDict, Field
+
 from backend.app.core.food_rules import normalize_allergen
+from backend.app.core.food_terms import food_category
+from genie import browse
+from genie.client import ToolError, call
 
 DISHES = (
     "chilli paneer",
@@ -277,7 +279,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         }:
             if not pending:
                 return "There’s no active preview. Would you like to review your cart?"
-            args = dict(confirmation_id=pending["confirmation_id"], confirmed=True)
+            args = {"confirmation_id": pending["confirmation_id"], "confirmed": True}
             if challenge:
                 args.update(extra_confirmed=True, extra_challenge_id=challenge)
             result = await tool("place_order", **args)
@@ -355,7 +357,14 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             if not picks:
                 return "No eligible past dishes yet. Shall I suggest something for now?"
             state["choices"] = [
-                (d, dict(cap=profile["default_budget"], exclude=[], empty_only=True))
+                (
+                    d,
+                    {
+                        "cap": profile["default_budget"],
+                        "exclude": [],
+                        "empty_only": True,
+                    },
+                )
                 for d in picks
             ]
             state["card_intro"] = (
@@ -392,7 +401,14 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             if not choices:
                 return "Your previous dishes are unavailable with these preferences. Try another dish?"
             state["choices"] = [
-                (d, dict(cap=profile["default_budget"], exclude=[], empty_only=True))
+                (
+                    d,
+                    {
+                        "cap": profile["default_budget"],
+                        "exclude": [],
+                        "empty_only": True,
+                    },
+                )
                 for d in choices
             ]
             state["card_intro"] = (
@@ -479,36 +495,16 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             "something",
         }:
             return "Which cuisine or flavour would you like?"
+        positive, newly_excluded = browse.separate_exclusions(q)
         allergies = {normalize_allergen(x) for x in profile["allergens"]}
-        if ("shellfish" in allergies and re.search("prawn|shrimp|crab", q)) or (
-            "egg" in allergies and re.search(r"\begg\b", q) and "egg free" not in q
+        if ("shellfish" in allergies and re.search("prawn|shrimp|crab", positive)) or (
+            "egg" in allergies and re.search(r"\begg\b", positive)
         ):
             state["result"] = "refuse"
             return "That dish conflicts with your allergy profile. Would you like a vegetarian alternative?"
         limits = state.get("limits", {}) if items else {}
         prior = state.get("search_constraints", {})
         exclusions = set(limits.get("exclude", [])) | set(prior.get("exclude", []))
-        newly_excluded = set()
-        for a in (
-            "peanut",
-            "groundnut",
-            "dairy",
-            "milk",
-            "gluten",
-            "tree nut",
-            "soy",
-            "egg",
-            "shellfish",
-        ):
-            if re.search(
-                r"(?:without|no|allergic to|avoid|bina) "
-                + a
-                + r"s?\b|"
-                + a
-                + r"[- ]free",
-                q,
-            ):
-                newly_excluded.add(normalize_allergen(a))
         exclusions.update(newly_excluded)
         if newly_excluded:
             state["search_constraints"] = dict(prior, exclude=sorted(exclusions))
@@ -546,13 +542,15 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             n = item["quantity"]
             cap = min(cap, state.get("limits", {}).get("cap", cap))
             exclusions.update(state.get("limits", {}).get("exclude", []))
-        words = q.split(" for ")[-1] if swap else q
+        words = positive.split(" for ")[-1] if swap else positive
         query = next(
             (x for x in DISHES if re.search(r"\b" + re.escape(x) + r"s?\b", words)),
             None,
         )
         cuisine = next((x for x in CUISINES if x in q), None) if not query else None
         category = food_category(q)
+        if category and not swap and not re.match(r"^(?:order|get me|add|an?)\b", q):
+            browsing = True
         if category and not query and not swap:
             if re.search(
                 r"\b(?:no|without|not|avoid) (?:sweet|sweets|dessert|desserts)\b", q
@@ -561,9 +559,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             query = category
             if cuisine == "dessert":
                 cuisine = None
-            # Broad preference requests are read-only unless an explicit order is requested.
-            if not re.match(r"^(?:order|get me|add|an?)\b", q):
-                browsing = True
+
         named = re.search(r"from ([a-z ]+\d+)", q)
         if named:
             query = named[1]
@@ -617,6 +613,8 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             )
             if not query and not cuisine:
                 query = hints.get("query")
+                if query and normalize_allergen(query) in exclusions:
+                    query = None
                 if query and food_category(query):
                     query = food_category(query)
                     browsing = True
@@ -638,6 +636,14 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 cap = min(cap, hints["max_price"])
             if not eta and hints.get("max_eta"):
                 args["max_eta"] = hints["max_eta"]
+        if q in {
+            "show options",
+            "show me options",
+            "suggest something",
+            "suggest something else",
+        }:
+            general = True
+            browsing = True
         if not (query or cuisine or args or general or swap):
             state["alternatives"] = ["Show spicy food", "Show snacks", "Show desserts"]
             return "Would you prefer spicy food, a snack or something sweet?"
@@ -671,12 +677,12 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         if not 1 <= n <= 99 or remaining < n:
             return "What quantity would fit your budget?"
         args["max_price"] = min(args.get("max_price", cap), remaining // n)
-        state["search_constraints"] = dict(
-            cap=cap,
-            eta=args.get("max_eta"),
-            veg=args.get("veg_only"),
-            exclude=sorted(exclusions),
-        )
+        state["search_constraints"] = {
+            "cap": cap,
+            "eta": args.get("max_eta"),
+            "veg": args.get("veg_only"),
+            "exclude": sorted(exclusions),
+        }
         found = await tool("search_restaurants", **args)
         options = [
             d
@@ -694,7 +700,9 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 for r in snacks["restaurants"]
                 if not items or r["id"] == cart["restaurant_id"]
                 for d in r["matches"]
-                if re.search(r"chaat|vada|puri|pav|dabeli|roll", d["name"], re.I)
+                if re.search(
+                    r"chaat|vada|puri|pav|dabeli|roll", d["name"], re.IGNORECASE
+                )
             ]
             alternative = f"No matching Street Food restaurant in {profile['city']}. Here are other snacks within your filters."
             browsing = True
@@ -703,13 +711,13 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 d
                 for d in options
                 if not re.search(
-                    "rasmalai|custard|gulab|brownie|chikki", d["name"], re.I
+                    "rasmalai|custard|gulab|brownie|chikki", d["name"], re.IGNORECASE
                 )
             ]
         if now_picks:
             options.sort(
                 key=lambda d: (
-                    not re.search(preference, d["name"], re.I),
+                    not re.search(preference, d["name"], re.IGNORECASE),
                     d["eta_minutes"],
                     -d["rating"],
                 )
@@ -717,7 +725,9 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         if "light" in q:
             options.sort(
                 key=lambda d: (
-                    not re.search("salad|idli|bowl|khichdi|upma", d["name"], re.I)
+                    not re.search(
+                        "salad|idli|bowl|khichdi|upma", d["name"], re.IGNORECASE
+                    )
                 )
             )
         if swap and ("less spicy" in q or "kam teekha" in q):
@@ -749,19 +759,19 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             options = browse.begin(
                 state,
                 options,
-                dict(
-                    cap=cap,
-                    exclude=sorted(exclusions),
-                    eta=args.get("max_eta"),
-                    veg=args.get("veg_only"),
-                    empty_only=not items,
-                    local_only=bool(
+                {
+                    "cap": cap,
+                    "exclude": sorted(exclusions),
+                    "eta": args.get("max_eta"),
+                    "veg": args.get("veg_only"),
+                    "empty_only": not items,
+                    "local_only": bool(
                         alternative
                         or now_picks
                         or re.search("lunch|dinner|breakfast", q)
                     ),
-                    quantity=n,
-                ),
+                    "quantity": n,
+                },
                 cart,
                 args,
             )
@@ -788,12 +798,12 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         )
         state.update(
             spice=pick["spice_level"],
-            limits=dict(
-                cap=cap,
-                exclude=list(exclusions),
-                eta=args.get("max_eta"),
-                veg=args.get("veg_only"),
-            ),
+            limits={
+                "cap": cap,
+                "exclude": list(exclusions),
+                "eta": args.get("max_eta"),
+                "veg": args.get("veg_only"),
+            },
             result="preview",
         )
         return await preview()
