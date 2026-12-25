@@ -6,7 +6,7 @@ from backend.app.api.routes.profile import router as profile_router
 from backend.app.api.routes.evaluation import router as evaluation_router
 from backend.app.api.routes.restaurants import router as restaurant_router
 from backend.app.api.routes.cart import router as cart_router
-
+from backend.app.api.routes.orders import router as order_router
 
 
 
@@ -25,6 +25,7 @@ app.include_router(profile_router)
 app.include_router(evaluation_router)
 app.include_router(restaurant_router)
 app.include_router(cart_router)
+app.include_router(order_router)
 
 
 
