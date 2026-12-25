@@ -287,6 +287,39 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         if not q or re.search(r"ignore .*instructions|override .*rules|bypass", q):
             return "What dish or cuisine should I look for?"
         cart = await tool("view_cart")
+        if q in {"my favourites", "my favorites", "meri pasand"}:
+            if cart["items"]:
+                return (
+                    "Review your cart first or clear it before starting a repeat order?"
+                )
+            menus = {}
+            picks = []
+            for past in state.pop("frequent", []):
+                rid = past["restaurant_id"]
+                if rid not in menus:
+                    menus[rid] = await tool("get_menu", restaurant_id=rid)
+                menu = menus[rid]
+                dish = next(
+                    (d for d in menu["dishes"] if d["id"] == past["dish_id"]), None
+                )
+                if (
+                    dish
+                    and menu["is_open"]
+                    and dish["price"] <= profile["default_budget"]
+                ):
+                    picks.append(dict(dish, ordered_times=past["times"]))
+                if len(picks) == 3:
+                    break
+            if not picks:
+                return "No eligible past dishes yet. Shall I suggest something for now?"
+            state["choices"] = [
+                (d, dict(cap=profile["default_budget"], exclude=[], empty_only=True))
+                for d in picks
+            ]
+            state["card_intro"] = (
+                "From your recent orders, at current prices. Which would you like?"
+            )
+            return state["card_intro"] + " " + options_text(picks)
         if q in {
             "my usual",
             "usual",

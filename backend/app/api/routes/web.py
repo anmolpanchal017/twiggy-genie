@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.app.api.dependencies import get_current_user
 from backend.app.api.routes.tracking import recent_orders
+from backend.app.api.routes.groups import favourites
 from backend.app.schemas.profile import City
 from backend.app.services import catalog_service
 from backend.app.services.evaluation_service import CITY_COORDINATES
@@ -110,6 +111,8 @@ async def chat(body: Message, user=Depends(get_current_user)):
                 state["recent"] = next(
                     (str(o.order_id) for o in history if o.status != "CANCELLED"), None
                 )
+            if body.text.lower().strip(" .!?") in {"my favourites","my favorites","meri pasand"}:
+                state["frequent"] = await run_in_threadpool(favourites, user)
             base = os.getenv(
                 "GENIE_MCP_BASE", "http://127.0.0.1:" + os.getenv("PORT", "8000")
             )
