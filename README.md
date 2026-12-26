@@ -2,6 +2,33 @@
 
 An authenticated AI-agent food ordering project for India AI Open. Next.js, React, FastAPI, PostgreSQL (Supabase), Python 3.12 and the official MCP SDK. The REST API and the remote MCP server share the commerce service and transactional SQL functions.
 
+## Live demo
+
+[Open Twiggy Genie](https://twiggy-genie-anmol.vercel.app/) · [API docs](https://twiggy-genie-api-2bah.onrender.com/docs) · [API health](https://twiggy-genie-api-2bah.onrender.com/health)
+
+1. Select **Try a demo** with Bengaluru, Vegetarian, peanut excluded and a ₹500 budget.
+2. Ask “Mujhe kuch spicy veg dikhao under ₹300, 30 min mein, no peanuts”. Open the steps to inspect tool calls. Availability changes with restaurant hours.
+3. Pick an option, change the quantity and review the new total. Confirm only if you want a simulated order. No money or real food changes hands.
+
+| Client | Token endpoint (POST) | Streamable HTTP endpoint |
+|---|---|---|
+| Submitted web URL | `https://twiggy-genie-anmol.vercel.app/api/eval/token` | `https://twiggy-genie-anmol.vercel.app/mcp` |
+| Direct API | `https://twiggy-genie-api-2bah.onrender.com/api/eval/token` | `https://twiggy-genie-api-2bah.onrender.com/mcp` |
+
+Use the [profile JSON and bearer instructions](#mcp-client) below. The following smoke check creates one fresh evaluation user and reads the cart and catalogue. Run from the repository root after installing dependencies.
+
+```sh
+uv run python -m scripts.check_public https://twiggy-genie-anmol.vercel.app
+```
+
+### Hosted checks on 26 December 2026
+
+- The web URL returned a JSON token, rejected an unauthenticated MCP request and exposed eight tools with input and output schemas. Cart, restaurant search and menu reads succeeded.
+- A browser session returned three matching choices. Editing a ₹92 item to two produced a ₹184 preview. Four would cost ₹368, so Genie rejected the edit against the conversation's ₹300 cap.
+- Direct API checks rejected a restricted allergen and a non-vegetarian dish. A ₹2,108 preview required extra approval. A separate simulated order was placed, cancelled and tracked. Reusing its confirmation returned HTTP 409.
+- A separate test account completed signup (201), login (200) and an authenticated profile read (200).
+- The host imported a guest selection and received a ₹248 preview. The guest’s own cart stayed empty. A group guest could view shared picks but could neither close the host's group nor add a dish containing their excluded allergen.
+
 ## Reviewer quick start and test logins
 
 Open the web app and choose **Try a demo** or **Sign in → Try demo**. Choose Bengaluru, vegetarian, peanut exclusion and ₹500. The demo creates an isolated test user and needs no shared password. For a persistent account, register with your own email, finish email verification if enabled, sign in and complete your profile.
@@ -185,4 +212,4 @@ Inspector regression: a pasted leading tab in the paneer request previously redu
 
 ### Other hosting options
 
-For an existing Supabase project, apply the above migrations and seed first. Compose builds separate Python and Node images. Use the optional --profile legacy for Streamlit. Use `docker compose up --build` after setting .env (local loopback port bindings). For a public host, run the API on the allocated port with HTTPS termination and configure MCP_PUBLIC_HOST to its public hostname(s), comma-separated, plus any private service host used by the frontend. Deploy web/ with TWIGGY_API_URL pointing to the API origin. Put provider credentials only in API environment settings for the Next.js stack. Run one API worker for in-memory turns. The local MCP URL defaults to http://127.0.0.1:$PORT with a fallback to 8000. Override via GENIE_MCP_BASE if necessary. Never enable TWIGGY_LOCAL_DEMO in hosted mode. Configure access limits, monitor resource consumption and enable evaluation mode only for the challenge window. Container builds and hosted endpoints have not been verified here.
+For an existing Supabase project, apply the above migrations and seed first. Compose builds separate Python and Node images. Use the optional --profile legacy for Streamlit. Use `docker compose up --build` after setting .env (local loopback port bindings). For a public host, run the API on the allocated port with HTTPS termination and configure MCP_PUBLIC_HOST to its public hostname(s), comma-separated, plus any private service host used by the frontend. Deploy web/ with TWIGGY_API_URL pointing to the API origin. Put provider credentials only in API environment settings for the Next.js stack. Run one API worker for in-memory turns. The local MCP URL defaults to http://127.0.0.1:$PORT with a fallback to 8000. Override via GENIE_MCP_BASE if necessary. Never enable TWIGGY_LOCAL_DEMO in hosted mode. Configure access limits, monitor resource consumption and enable evaluation mode only for the challenge window. The hosted checks above cover the deployed services. The local Compose stack is a separate deployment option.

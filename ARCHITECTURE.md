@@ -20,6 +20,12 @@ flowchart TD
 
 The optional local rehearsal adapter replaces Supabase network access with an isolated, real PostgreSQL server, minimal Auth and query adapters. Normal mode still uses the installed Supabase SDK. No SQLite or fake success responses are used for checkout.
 
+## Production routing
+
+[Next.js on Vercel](https://twiggy-genie-anmol.vercel.app/) serves the UI from the `web` directory. Its server reads `TWIGGY_API_URL` and forwards requests to [FastAPI on Render](https://twiggy-genie-api-2bah.onrender.com/health). Render runs the root Dockerfile with a single Uvicorn process listening on `PORT`. The API calls its own MCP endpoint over loopback. A restart clears active conversations. Supabase retains profiles, carts and orders.
+
+Browser sessions use an HttpOnly cookie. External clients call `POST /api/eval/token` without the UI header and receive a JSON token. The web proxy forwards bearer and MCP session headers to `/mcp` without forwarding browser cookies. An external client can also connect directly to the Render API. Keep each session on its original host. Supabase credentials and optional model keys stay on Render.
+
 ## Data model
 
 The [12 SQL migrations](supabase/migrations) define the schema and privileged functions. The relationships below show how data is owned.
@@ -50,7 +56,7 @@ The [12 SQL migrations](supabase/migrations) define the schema and privileged fu
 - Haversine distance at 20 km/h + maximum prep minutes provides simulated ETA. The status simulator is accelerated (30/60/120/180 sec) and catches up missed stages on tracking/cancel calls, serialized under an order row lock. The browser opens an authenticated SSE stream at /api/web/orders/{order_id}/events through the same-origin proxy. FastAPI verifies ownership before opening the stream, checks progress every five seconds and sends a status change or heartbeat. Terminal states close the stream. The browser falls back to five-second tracking requests on connection failure. No separate scheduler is required.
 - User profile is an explicit source of constraints; one-off chat requests apply additional filters. Conversation state is retained in the web session and lost on refresh/login reset. A profile update invalidates outstanding checkout. The signed-in order list supplies a recent ID. The planner reads it via track_order and checks get_menu before offering repeat dishes. No separate preference database is maintained. Time-of-day suggestions use IST. Weather is not used.
 - LLM provider is optional, confined to typed read-only search hints. The model receives search text, never the bearer token or backend order authority. Voice sends audio only on request to the configured Groq service, then requires transcript review. Browser speech synthesis handles playback. For deterministic commands local rules manage multi-turn edits and clarification. Text streamed to the interface is generated from completed tool results; no model token streaming is claimed.
-- A service role credential bypasses RLS; keep it private. Local demo auth is only for development. Real Supabase Auth/JWT, hosted SDK operations and deployment need live configuration and end-to-end verification by the owner.
+- A service role credential bypasses RLS; keep it private. Local demo auth is only for development. Hosted checks used isolated evaluation identities. Regular email verification depends on the Supabase project settings.
 
 
 ## Browser boundary
