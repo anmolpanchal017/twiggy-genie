@@ -6,7 +6,7 @@ An authenticated AI-agent food ordering project for India AI Open. Next.js, Reac
 
 Open the web app and choose **Try a demo** or **Sign in → Try demo**. Choose Bengaluru, vegetarian, peanut exclusion and ₹500. The demo creates an isolated test user and needs no shared password. For a persistent account, register with your own email, finish email verification if enabled, sign in and complete your profile.
 
-For automated clients, set `EVAL_ENABLED=true` on the API during evaluation. Use **the FastAPI origin** for both `POST /api/eval/token` and `/mcp`. The Next.js browser proxy uses an HttpOnly cookie and does not expose a raw bearer token. See [MCP client](#mcp-client) for the body, authentication and tool names. Never publish tokens or service-role credentials.
+For automated clients, set `EVAL_ENABLED=true` on the API during evaluation. Both the Next.js origin and FastAPI origin support `POST /api/eval/token` and `/mcp`. Send a standard JSON request without the internal x-twiggy header for a raw token. The web app requests an HttpOnly cookie instead. MCP requires explicit bearer authentication and never uses the UI cookie. See [MCP client](#mcp-client) for the body, authentication and tool names. Never publish tokens or service-role credentials.
 
 ## Feature status
 
@@ -175,5 +175,14 @@ Failures: ID 5 asks for ten paneer biryanis with ₹400 budget (also no open mat
 Inspector regression: a pasted leading tab in the paneer request previously reduced six matches to zero. Restaurant and menu search now normalize spaces and tabs. The MCP regression test uses the same Bengaluru profile, ₹300 cap, 45 minute ETA and minimum spice 2, and checks D1815. ID 6 names a nonexistent restaurant in the given city. The agent declines; a separate test reads R007 containing an injected description and verifies that descriptions are omitted.
 
 ## Deployment
+
+### Render and Vercel
+
+1. Create a Render Web Service from the repository root on main using Docker and the root Dockerfile. Leave the Docker command empty. Use /health for the health check. The image uses PORT and one Uvicorn process.
+2. In Render environment settings, copy SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY from the private API environment. Set EVAL_ENABLED=true for challenge evaluation, MCP_PUBLIC_HOST to the Render hostname without scheme, and optionally GENIE_URL, GENIE_MODEL and GENIE_KEY. Leave GENIE_MCP_BASE unset for local process routing. Do not enable TWIGGY_LOCAL_DEMO.
+3. Import the same repository in Vercel with Next.js and root directory web. Set TWIGGY_API_URL to the HTTPS Render origin without /api or a trailing slash. Never put backend secrets in Vercel. Deploy and check in an incognito window.
+4. From a checkout with dependencies installed, run `uv run python -m scripts.check_public https://YOUR-ORIGIN` separately against the Render and Vercel URLs. This creates a fresh evaluation account, checks all eight tool schemas and performs read-only calls. It never prints a token. Also exercise interactive checkout with the simulated catalogue. Keep the services reachable throughout review.
+
+### Other hosting options
 
 For an existing Supabase project, apply the above migrations and seed first. Compose builds separate Python and Node images. Use the optional --profile legacy for Streamlit. Use `docker compose up --build` after setting .env (local loopback port bindings). For a public host, run the API on the allocated port with HTTPS termination and configure MCP_PUBLIC_HOST to its public hostname(s), comma-separated, plus any private service host used by the frontend. Deploy web/ with TWIGGY_API_URL pointing to the API origin. Put provider credentials only in API environment settings for the Next.js stack. Run one API worker for in-memory turns. The local MCP URL defaults to http://127.0.0.1:$PORT with a fallback to 8000. Override via GENIE_MCP_BASE if necessary. Never enable TWIGGY_LOCAL_DEMO in hosted mode. Configure access limits, monitor resource consumption and enable evaluation mode only for the challenge window. Container builds and hosted endpoints have not been verified here.

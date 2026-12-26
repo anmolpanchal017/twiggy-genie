@@ -55,6 +55,9 @@ The [12 SQL migrations](supabase/migrations) define the schema and privileged fu
 
 ## Browser boundary
 
+The Next.js /mcp handler forwards the explicit bearer and MCP protocol headers to the configured FastAPI origin. It does not forward browser cookies. The /api/eval/token handler preserves the external JSON token contract and uses the cookie proxy only for the web app’s marked requests. Both paths use the same FastAPI evaluation gate and quota.
+
+
 The Next.js server forwards the session as a bearer header from an HttpOnly cookie. Browser mutations require a custom request header. The guest browse routes only return allowlisted catalogue fields through the same filtering code and accept a city instead of a user ID. The chat endpoint keys state by authenticated user ID plus conversation UUID, rejects concurrent turns for that key and streams tool activity and formatted replies as NDJSON. Its bounded memory cache is process-local. Use a shared state store and per-thread locks before scaling to multiple API workers. The microphone sends a bounded WAV to the API and requires transcript review. Audio playback uses the browser speech service. Public deployments should apply gateway request-size limits and quotas for paid inference, voice and test account provisioning.
 
 
