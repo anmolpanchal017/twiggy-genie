@@ -20,6 +20,26 @@ flowchart TD
 
 The optional local rehearsal adapter replaces Supabase network access with an isolated, real PostgreSQL server, minimal Auth and query adapters. Normal mode still uses the installed Supabase SDK. No SQLite or fake success responses are used for checkout.
 
+## Data model
+
+The [12 SQL migrations](supabase/migrations) define the schema and privileged functions. The relationships below show how data is owned.
+
+| Tables | Relationship and purpose |
+|---|---|
+| auth.users, profiles | One profile per authenticated user holds delivery location, diet, exclusions and budget. |
+| restaurants, dishes | One restaurant has many dishes. Dish records supply price, preparation time and dietary tags. |
+| carts, cart_items | At most one active cart per profile. A cart belongs to one restaurant and has one line per dish. |
+| order_confirmations | Time-limited snapshots bind checkout to user, cart version, items, delivery and approval state. |
+| orders, order_items, order_status_history | A profile owns many orders. Each stores purchased lines and lifecycle events. |
+| food_groups, group_picks | A host shares a draft linked to a cart version. Participants contribute per-dish quantities before host import. |
+
+## Trade-offs
+
+- A deterministic planner keeps approval decisions inspectable. Unfamiliar phrasing can require a clarification.
+- Process-local chat memory simplifies the demo but limits multi-worker deployment. Cart and order data persist in Postgres.
+- A read-driven simulator avoids a background worker. Consumers see updated status on the next read or stream tick.
+- Narrow catalogue responses reduce exposure to injected instructions but limit descriptive recommendations.
+
 ## Transaction and trust boundaries
 
 - Read paths use the caller's token and profile; business-sensitive writes are service-role-only RPCs, called with an authenticated ID extracted server-side.

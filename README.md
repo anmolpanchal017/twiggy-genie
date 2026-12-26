@@ -2,23 +2,43 @@
 
 An authenticated AI-agent food ordering project for India AI Open. Next.js, React, FastAPI, PostgreSQL (Supabase), Python 3.12 and the official MCP SDK. The REST API and the remote MCP server share the commerce service and transactional SQL functions.
 
-## Upgrade on Windows from the previous local builds
+## Reviewer quick start and test logins
 
-For the V6 version at `e782a7f`, stop both servers and use the local update bundle in the existing repository. Adjust the download path if needed.
+Open the web app and choose **Try a demo** or **Sign in → Try demo**. Choose Bengaluru, vegetarian, peanut exclusion and ₹500. The demo creates an isolated test user and needs no shared password. For a persistent account, register with your own email, finish email verification if enabled, sign in and complete your profile.
 
-```powershell
-git status --short
-git bundle verify "D:\Downloads\Twiggy-V7.bundle"
-git pull --ff-only "D:\Downloads\Twiggy-V7.bundle" main
-```
+For automated clients, set `EVAL_ENABLED=true` on the API during evaluation. Use **the FastAPI origin** for both `POST /api/eval/token` and `/mcp`. The Next.js browser proxy uses an HttpOnly cookie and does not expose a raw bearer token. See [MCP client](#mcp-client) for the body, authentication and tool names. Never publish tokens or service-role credentials.
 
-V7 reuses the V6 dependencies and schema. No new migration is needed. If migration 012 was skipped during the V6 install, apply it once after 001–011 for groups and frequent dishes. The isolated demo applies all migrations on startup.
+## Feature status
 
-**ZIP alternative**. Stop both servers with Ctrl+C. Extract the new ZIP separately. From your existing clean repository, run `git pull --ff-only "C:\path\to\extracted\twiggy-genie" main` with the real extracted folder. This reads local Git objects, preserves ignored .env and .venv, and contacts no GitHub account. Run `uv sync --locked`, then start the two servers below. Do not rerun applied migrations. Alternatively use the fresh extraction with a private local copy of your .env. Keep old files until verified.
+These checks use an isolated local PostgreSQL database. Hosted verification is separate.
+
+| Requirement | Implementation and evidence |
+|---|---|
+| M1 | Signup, login, profile and ownership checks. Local demo auth replaces hosted Supabase Auth during automated tests. |
+| M2 | Filtered search, menus, versioned carts, simulated lifecycle and cancellation. Status catches up on reads. |
+| M3 | Eight typed tools over Streamable HTTP. Official SDK integration tests cover bearer authentication, preview and order operations. |
+| M4 | Genie calls MCP, offers choices, handles edits and requests explicit approval. Natural language coverage is finite. |
+| M5 | Server and SQL enforce profile restrictions, budget, ownership and confirmation. Extra approval above ₹2,000. Catalogue descriptions are excluded. |
+| M6 | [40 sample intents](evals/results.json), 35 successes and zero observed constraint violations. See measured results and remaining cases below. |
+| G1–G3 | Streamed tool activity and reply chunks, recent and frequent orders, SSE tracking with polling fallback. |
+| Bonus | English and Hinglish, group invites, IST meal ranking, opt-in transcription and playback. Voice retry tested with simulated input. Real microphone and provider checks remain environment-dependent. |
+
+## AI usage log
+
+| Area | Assistance and verification |
+|---|---|
+| Build | ChatGPT and Codex assisted with planning, substantial Python, SQL and Next.js implementation, debugging, regression tests and documentation. AI-generated food illustrations are representative. |
+| Runtime | The optional model proposes typed search filters. Groq can transcribe audio on request. The planner controls mutations and the database validates checkout. |
+| Review | A failed search for “more?” and “something sweet” was reproduced before implementing pagination and menu categories. See [conversation tests](tests/test_conversation.py). Tests also simulate malformed model responses, timeout and permission failure. |
+| Limits | Local evaluations disable model inference. They do not measure hosted model accuracy or guarantee hidden-test performance. |
+
+## Repository setup
+
+Clone the repository and open its root. Download the [official challenge dataset](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). Copy the extracted `restaurants.json`, `dishes.json` and `intents.json` directly into `data/raw/`. The raw files are ignored by Git. The local demo, seeding and evaluations need these files. A hosted API with an already seeded Supabase database reads the catalogue from Postgres.
 
 ## Start here — local demo without credentials
 
-Extract the delivered ZIP and open the `twiggy-genie` directory in VS Code. Keep the hidden `.git` folder; it preserves your original commits and the subsequent implementation history. Python 3.12 and uv are required. The ZIP includes the original dataset under `data/raw` (ignored by Git). Local demonstration uses a disposable PostgreSQL instance via pgserver. It uses in-memory demo auth sessions, not Supabase Auth; accounts and orders reset on restart. It binds to loopback only. Tested on Linux with Python 3.12; Windows package/runtime behavior may differ. Use the hosted Supabase path if pgserver cannot start.
+Python 3.12 and uv are required. Local demonstration uses a disposable PostgreSQL instance via pgserver. It uses in-memory demo auth sessions, not Supabase Auth; accounts and orders reset on restart. It binds to loopback only. Tested on Linux with Python 3.12; Windows package/runtime behavior may differ. Use the hosted Supabase path if pgserver cannot start.
 
 Terminal 1:
 ```
@@ -157,7 +177,3 @@ Inspector regression: a pasted leading tab in the paneer request previously redu
 ## Deployment
 
 For an existing Supabase project, apply the above migrations and seed first. Compose builds separate Python and Node images. Use the optional --profile legacy for Streamlit. Use `docker compose up --build` after setting .env (local loopback port bindings). For a public host, run the API on the allocated port with HTTPS termination and configure MCP_PUBLIC_HOST to its public hostname(s), comma-separated, plus any private service host used by the frontend. Deploy web/ with TWIGGY_API_URL pointing to the API origin. Put provider credentials only in API environment settings for the Next.js stack. Run one API worker for in-memory turns. The local MCP URL defaults to http://127.0.0.1:$PORT with a fallback to 8000. Override via GENIE_MCP_BASE if necessary. Never enable TWIGGY_LOCAL_DEMO in hosted mode. Configure access limits, monitor resource consumption and enable evaluation mode only for the challenge window. Container builds and hosted endpoints have not been verified here.
-
-## Git
-
-This delivery retains original Git history plus incremental feature commits. No GitHub account was connected, no remote configured or pushed. Create an empty public repository on your intended account after the brief unlocks when ready to submit. Before pushing, run git status, git log --oneline and git ls-files to confirm only intended files are tracked. The dataset is included in the private ZIP but excluded from the repo; when publishing, obtain it from the challenge's official download. See ARCHITECTURE.md for design and limitations.
