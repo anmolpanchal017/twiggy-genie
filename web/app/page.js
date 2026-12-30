@@ -1,4 +1,5 @@
 "use client";
+import { loadCatalogue } from "./catalogRetry.mjs";
 import { useState, useEffect, useRef } from "react";
 import {
   Sparkles,
@@ -83,8 +84,9 @@ const guest = {
   allergens: [],
   address: "",
 };
-async function api(path, method = "GET", body) {
+async function api(path, method = "GET", body, signal) {
   const res = await fetch("/api/" + path, {
+    signal,
     method,
     headers: {
       "Content-Type":
@@ -93,6 +95,9 @@ async function api(path, method = "GET", body) {
     },
     body: body instanceof ArrayBuffer ? body : JSON.stringify(body),
     cache: "no-store",
+  }).catch((error) => {
+    if (error instanceof TypeError) error.status = 0;
+    throw error;
   });
   if (res.status === 401 && path !== "profile" && !path.startsWith("auth/")) {
     location.reload();
@@ -100,12 +105,15 @@ async function api(path, method = "GET", body) {
   }
   if (res.ok && path === "web/chat") return res;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok)
-    throw Error(
+  if (!res.ok) {
+    const error = Error(
       Array.isArray(data.detail)
         ? data.detail[0].msg
         : data.detail || "Something went wrong. Please try again.",
     );
+    error.status = res.status;
+    throw error;
+  }
   return data;
 }
 function Logo() {
@@ -141,6 +149,7 @@ export default function Page() {
     [panel, M] = useState(""),
     [saved, S] = useState([]),
     [rows, R] = useState(null),
+    [catalogStatus, setCatalogStatus] = useState(""),
     [menu, D] = useState(null),
     [cart, K] = useState(null),
     [orders, O] = useState([]),
@@ -259,30 +268,48 @@ export default function Page() {
   useEffect(() => {
     if (!ready || (user && !user.city)) return;
     let active = true;
+    const controller = new AbortController();
+    let slow;
     const timer = setTimeout(
       () => {
         R(null);
+        setCatalogStatus("");
+        slow = setTimeout(() => setCatalogStatus("slow"), 4000);
         const p = new URLSearchParams({
           ...filters,
           ...(!user ? { city } : {}),
           ...(cuisine ? { cuisine } : {}),
           ...(query.trim() ? { query: query.trim() } : {}),
         });
-        api((user ? "restaurants" : "web/browse") + "?" + p)
+        loadCatalogue(
+          (user ? "restaurants" : "web/browse") + "?" + p,
+          api,
+          controller.signal,
+          () => {
+            clearTimeout(slow);
+            if (active) setCatalogStatus("retrying");
+          },
+        )
           .then((v) => {
-            if (active) R(v.restaurants);
+            if (!active) return;
+            if (!Array.isArray(v.restaurants)) throw Error("Invalid catalogue");
+            setCatalogStatus("");
+            R(v.restaurants);
           })
           .catch((e) => {
-            if (active) {
-              E(e.message);
-              R([]);
-            }
-          });
+            if (!active) return;
+            setCatalogStatus("failed");
+            if (e.status >= 400 && e.status < 500) E(e.message);
+            R([]);
+          })
+          .finally(() => clearTimeout(slow));
       },
       query ? 250 : 0,
     );
     return () => {
       active = false;
+      controller.abort();
+      clearTimeout(slow);
       clearTimeout(timer);
     };
   }, [ready, user, city, cuisine, filters, query, retry]);
@@ -1032,6 +1059,20 @@ export default function Page() {
                         Clear filters {query} <X />
                       </button>
                     )}
+                    {catalogStatus === "slow" && (
+                      <p role="status">Still loading restaurants in {city}…</p>
+                    )}
+                    {catalogStatus === "retrying" && (
+                      <p role="status">Reconnecting to load restaurants…</p>
+                    )}
+                    {catalogStatus === "failed" && (
+                      <p role="alert">
+                        Couldn’t load restaurants in {city}.{" "}
+                        <button className="link" onClick={() => J((n) => n + 1)}>
+                          Try again
+                        </button>
+                      </p>
+                    )}
                     <div className="cards">
                       {rows === null
                         ? [1, 2, 3].map((n) => (
@@ -1088,7 +1129,7 @@ export default function Page() {
                             </article>
                           ))}
                     </div>
-                    {rows && !list.length && (
+                    {rows && !catalogStatus && !list.length && (
                       <p>
                         {tab === "Saved"
                           ? "Tap a heart to save restaurants on this device."
