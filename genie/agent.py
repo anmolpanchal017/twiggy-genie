@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.app.core.food_rules import normalize_allergen
 from backend.app.core.food_terms import food_category
-from genie import browse
+from genie import browse, language
 from genie.client import ToolError, call
 
 DISHES = (
@@ -229,15 +229,36 @@ async def turn(session, state, text, profile, emit=lambda name: None):
     q = re.sub(r"\b(?:panir|panner)\b", "paneer", q)
     q = re.sub(r"\b(?:biriyani|biryanee|briyani)\b", "biryani", q)
     q = re.sub(r"\b(?:ras malai|rasmalayi)\b", "rasmalai", q)
-    q = re.sub(r"\b(?:spicey|teekhaa|तीखा)\b", "spicy", q)
+    q = re.sub(r"\b(?:spicey|teekhaa)\b", "spicy", q)
+    # A final vowel mark (e.g. ा) is not a Python regex word character.
+    # Match whole Hindi words explicitly and resolve negation before spice.
+    hindi_spice = r"(?:तीख[ाीे]|तिख[ाीे]|मसालेदार|चटपट[ाीे])"
+    left, right = r"(?<![\w\u0900-\u0963])", r"(?![\w\u0900-\u0963])"
+    hindi_browse = bool(re.search(left + hindi_spice + right, q))
+    if re.search(r"[\u0900-\u0963]", q):
+        q = re.sub(
+            left + rf"(?:(?:कम|kam|less|not|बिना) {hindi_spice}|{hindi_spice} (?:नहीं|नही|मत|nahi|nhi|कम))" + right,
+            "mild", q,
+        )
+        q = re.sub(left + hindi_spice + right, "spicy", q)
+        for word, english in (
+            ("कुछ", "something"), ("पनीर", "paneer"), ("डोसा", "dosa"),
+            ("शाकाहारी", "vegetarian"), ("वेज", "veg"), ("मिनट", "min"),
+            ("मूंगफली", "peanut"), ("मूँगफली", "peanut"), ("के बिना", "ke bina"),
+            ("बिना", "without"), ("नहीं", "nahi"),
+        ):
+            q = re.sub(left + word + right, english, q)
+        q = re.sub(r"(\d+)\s*(?:रुपये|रुपए|₹)?\s*(?:के अंदर|से कम|तक)", r"under \1", q)
     q = re.sub(r"\b(?:streat|street|strit)\s*food\b", "street food", q)
-    browsing = bool(
+    browsing = hindi_browse or bool(
         re.search(
             r"\b(kya khau[n]?|ky khau|samajh|options|hoga|milega|suggestions|recommendations)\b",
             q,
         )
     )
     q = re.sub(r"\b(moongfali|mungfali|moongphali)\b", "peanut", q)
+    q = language.normalize(q)
+    browsing |= language.browse_request(q)
     q = re.sub(
         r"\b(peanuts?|dairy|milk|gluten|egg|soy|tree nuts?|shellfish) (?:mat (?:dalna|daalna)|nahi chahiye|ke bina|nahi)\b",
         r"without \1",
@@ -446,6 +467,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                 await tool("add_to_cart", dish_id=d["id"], quantity=qty, action="add")
                 state.update(limits=limits, spice=d["spice_level"], result="preview")
                 return await preview()
+        q = browse.followup_text(q, state)
         followup = await browse.refine(state, choices, q, cart, tool)
         if followup is not None:
             if followup:
@@ -457,21 +479,20 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             )
             return options_text([d for d, _ in state["choices"]])
         state.pop("browse", None)
+        positive, newly_excluded = browse.separate_exclusions(q)
+        if language.blocked(q, positive):
+            return "I left your cart unchanged. Which dish should I look for instead?"
         change = re.search(
             r"(?:make it|make that|quantity|kar do)\s*(\d+|one|two|three|four)|^(do|teen|\d+) kar do$",
             q,
         )
-        swap = any(
-            word in q
-            for word in ("swap", "replace", "less spicy", "kam teekha", "less hot")
-        )
+        # Comparatives refine the current shortlist above. Without one, a
+        # request for options still needs a selection before editing the cart.
+        swap = bool(re.search(r"\b(?:swap|replace)\b", q))
         items = cart["items"]
-        if (
-            not items
-            and "kam teekha" in q
-            and not any(x in q for x in ("swap", "replace"))
-        ):
-            swap = False
+        if not swap and re.search(r"\b(?:" + browse.MILDER + r")\b", q):
+            browsing = True
+            q = re.sub(r"\b(?:" + browse.MILDER + r")\b", "mild", q)
         if change or swap:
             if len(items) != 1:
                 return "Which dish should I change?"
@@ -495,7 +516,6 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             "something",
         }:
             return "Which cuisine or flavour would you like?"
-        positive, newly_excluded = browse.separate_exclusions(q)
         allergies = {normalize_allergen(x) for x in profile["allergens"]}
         if ("shellfish" in allergies and re.search("prawn|shrimp|crab", positive)) or (
             "egg" in allergies and re.search(r"\begg\b", positive)
@@ -566,7 +586,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
         args = {}
         if swap:
             args.update(max_spice=max(0, state.get("spice", 3) - 1))
-            if "less spicy" in q or "kam teekha" in q:
+            if re.search(browse.MILDER, q):
                 query = None
         elif re.search("not spicy|mild|no spice|kam teekha|teekha nahi|bina mirch", q):
             args["max_spice"] = 1
@@ -583,7 +603,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             meal, preference = meal_window(hour)
             q = "suggest food"
         general = now_picks or re.search(
-            "lunch|dinner|breakfast|jain|vegetarian|veg |khana", q
+            r"lunch|dinner|breakfast|jain|vegetarian|\bveg\b|khana", q
         )
         # Generic flavour requests are already structured. A model may otherwise
         # send "spicy food" as an exact dish name or infer an unrequested cuisine.
@@ -598,6 +618,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
             and not category
             and not now_picks
             and not generic_spice
+            and not (browsing and args and not query and not cuisine)
             and not (
                 args
                 and not query
@@ -730,7 +751,7 @@ async def turn(session, state, text, profile, emit=lambda name: None):
                     )
                 )
             )
-        if swap and ("less spicy" in q or "kam teekha" in q):
+        if swap and re.search(browse.MILDER, q):
             options = [d for d in options if d["spice_level"] < state.get("spice", 3)]
         if not options:
             state["result"] = "alternative"

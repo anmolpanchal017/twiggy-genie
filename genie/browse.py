@@ -14,6 +14,43 @@ COST = r"(?:under|below|up to|max|budget|within)\s*₹?\s*(\d+)(?!\d|\s*min)"
 ETA = r"(\d+)\s*min"
 
 
+# Only collapse a whole request for another page. A dish, cap, exclusion,
+# negation or approval outside this grammar must reach the regular planner.
+_OTHER = re.compile(
+    r"(?:(?:iske|is ke|inke|in ke|uske) (?:alawa|alava|ilawa|ilava) )?"
+    r"(?:(?:aur|or) (?:kuch|koi)|(?:kuch|koi) (?:aur|or)|aur|or|kuch)"
+    r"(?: (?:options?|dishes|bhi|nahi|nhi|nahin|hai|h|kya|dikhao|batao|dikha do|bata do|milega|please))*"
+)
+_SPICE = re.compile(r"spicy|teekh[aei]|tikh[aei]|तीखे|तीखी|तीखा")
+
+
+def followup_text(q, state):
+    """Recognise requests for more without losing the current search filters."""
+    text = q.strip(" ?!।.,")
+    text = re.sub(r"^(?:please |bhai |mujhe |mujhey |muje |मुझे |show me |show )+", "", text)
+    text = re.sub(r"^(?:इसके|इनके) अलावा ", "iske alawa ", text)
+    aliases = {
+        "और": "aur", "कुछ": "kuch", "something": "kuch", "कोई": "koi", "नहीं": "nhi",
+        "है": "hai", "क्या": "kya", "दिखाओ": "dikhao", "विकल्प": "options",
+        "में": "mein", "बताओ": "batao",
+    }
+    if MORE.fullmatch(text):
+        return "more"
+    text = " ".join(aliases.get(word, word) for word in text.split())
+    spice = _SPICE.search(text)
+    if spice and re.fullmatch(r"(?:more |aur |or |kuch aur |kuch or )?", text[:spice.start()]):
+        tail = re.sub(r"^(?:me|mein|mai|main) ", "", text[spice.end():].strip())
+        rest = (text[:spice.start()] + tail).strip()
+        if MORE.fullmatch(rest) or _OTHER.fullmatch(rest):
+            args = state.get("browse", {}).get("args", {})
+            return "more" if (args.get("min_spice") or 0) >= 3 else "show spicy food"
+    if MORE.fullmatch(text) or (
+        _OTHER.fullmatch(text) and re.search(r"\b(?:alawa|alava|ilawa|ilava|aur|or)\b", text)
+    ):
+        return "more"
+    return q
+
+
 def unique_options(rows):
     """Prioritise distinct recipes, then variants. Avoid duplicate display names."""
     names, recipes = set(), set()
@@ -74,7 +111,7 @@ async def refine(state, choices, q, cart, tool):
             positive,
         )
         if re.sub(
-            r"\b(?:in|show|me|please|thoda|thodi|isse|is se|something|kuch|aur|more|options?|dikhao|only|and|within|under|rupees|rs|bhi|wala|wali|chahiye|ka|se|wale|hai)\b|[ ,₹]",
+            r"\b(?:in|show|me|please|koi|kya|mujhe|dikha do|batao|sabse|thoda|thodi|isse|is se|something|kuch|aur|more|options?|dikhao|only|and|within|under|rupees|rs|bhi|wala|wali|chahiye|ka|se|wale|hai)\b|[ ,₹]",
             "",
             rest,
         ):

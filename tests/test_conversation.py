@@ -199,3 +199,29 @@ async def test_provider_falls_back_without_authority(monkeypatch, failure):
 
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
     assert await agent.interpret("show paneer") == {}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text, mild", [
+    ("दोस्तु हलो मेरे को कुछ तीखा खाना है जाओ जाओ", False),
+    ("मुझे कुछ तीखी डिश दिखाओ।", False),
+    ("तीखा।", False),
+    ("थोड़ा कम तीखा खाना है", True),
+    ("तीखा नहीं चाहिए", True),
+    ("मुझे कुछ तीखा 300 रुपये के अंदर 30 मिनट में मूंगफली के बिना", False),
+])
+async def test_hindi_flavour_browse(monkeypatch, text, mild):
+    monkeypatch.setenv("GENIE_KEY", "")
+    async with connection(BASE.removesuffix("/api"), fresh()) as client:
+        state, trace = {}, []
+        reply = await turn(client, state, text, profile, trace.append)
+        assert "search_restaurants" in trace and "add_to_cart" not in trace
+        assert state.get("choices"), reply
+        args = state["browse"]["args"]
+        assert args["max_spice" if mild else "min_spice"] == (1 if mild else 3)
+        if "300" in text:
+            assert args["max_price"] == 300 and args["max_eta"] == 30
+            assert "peanut" in args["exclude"]
+        for dish, _ in state["choices"]:
+            assert dish["spice_level"] <= 1 if mild else dish["spice_level"] >= 3
+        assert not (await call(client, "view_cart"))["items"]
